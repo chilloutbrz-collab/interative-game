@@ -1,0 +1,10 @@
+{
+  "name": "ecos-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx vercel dev",
+    "check": "powershell -ExecutionPolicy Bypass -File ./scripts/check.ps1"
+  }
+}

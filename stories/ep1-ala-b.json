@@ -1,0 +1,256 @@
+{
+  "schema_version": "1.0",
+  "id": "ecos-ala-b-ep1",
+  "title": "ECOS: Subsolo Ala B",
+  "entry_node": "push_inicial",
+  "initial_state": {
+    "vars": {
+      "trust_helena": 50,
+      "tension": 60
+    },
+    "flags": {
+      "found_code": false,
+      "found_warning": false
+    }
+  },
+  "characters": {
+    "helena": {
+      "name": "Helena",
+      "initial": "H",
+      "base_prompt": "Voce interpreta Helena, presa no subsolo da Ala B. Fale de forma curta, tensa e realista, como em mensagens de celular. Nunca quebre o personagem."
+    },
+    "desconhecido": {
+      "name": "Numero Desconhecido",
+      "initial": "?",
+      "base_prompt": "Voce e a verdadeira Helena escondida na sala de geradores, tentando provar sua identidade sem chamar atencao."
+    }
+  },
+  "endings": {
+    "porta_aberta": {
+      "title": "Final 1/3 • Porta Aberta",
+      "rarity": "common"
+    },
+    "painel_bloqueado": {
+      "title": "Final 2/3 • Painel Bloqueado",
+      "rarity": "uncommon"
+    },
+    "o_silencio": {
+      "title": "Final 3/3 • O Silencio",
+      "rarity": "secret"
+    }
+  },
+  "nodes": {
+    "push_inicial": {
+      "type": "push_notification",
+      "delay_seconds": 0,
+      "clock": "02:14",
+      "date_label": "Segunda-feira • Ala B",
+      "sender": "Helena",
+      "body": "Caiu a energia aqui no subsolo. Se o meu numero tocar agora, pelo amor de Deus, atende.",
+      "next_node": "ligacao_helena"
+    },
+    "ligacao_helena": {
+      "type": "phone_call",
+      "character_id": "helena",
+      "subtitle": "Chamada recebida • Subsolo Ala B",
+      "audio_url": "",
+      "on_decline": {
+        "shake": true,
+        "retry_subtitle": "Ela ligou de novo imediatamente..."
+      },
+      "subtitles": [
+        {
+          "at_ms": 200,
+          "text": "\"Gracas a Deus voce atendeu... a porta de ferro travou por fora.\""
+        },
+        {
+          "at_ms": 3200,
+          "text": "\"Mandei a foto da parede aqui do corredor. Tem um codigo de 4 digitos rabiscado em algum lugar...\""
+        },
+        {
+          "at_ms": 6800,
+          "text": "\"Meu flash queimou. Abre a foto, ilumina com a lanterna e acha a senha pra mim. Rapido!\""
+        }
+      ],
+      "action_label": "Abrir foto do corredor (usar lanterna)",
+      "next_node": "cena_corredor"
+    },
+    "cena_corredor": {
+      "type": "flashlight_scene",
+      "allow_gyro": true,
+      "allow_led_torch": true,
+      "flicker_chance": 0.35,
+      "clues": [
+        {
+          "id": "clue_code",
+          "text": "4927",
+          "style": "code",
+          "x_pct": 66,
+          "y_pct": 43,
+          "radius_px": 78,
+          "required_to_advance": true,
+          "sfx": "chime",
+          "toast": "Codigo encontrado na parede: 4927. Voce ja pode voltar para a ligacao.",
+          "effects": {
+            "set_flags": {
+              "found_code": true
+            }
+          }
+        },
+        {
+          "id": "clue_warning",
+          "text": "NAO ABRA PRA ELA.\nNAO E A HELENA.",
+          "style": "warning",
+          "x_pct": 22,
+          "y_pct": 78,
+          "radius_px": 78,
+          "required_to_advance": false,
+          "sfx": "sting",
+          "shake": true,
+          "flash_screen": true,
+          "toast": "Aviso oculto encontrado: \"NAO ABRA PRA ELA. NAO E A HELENA.\"",
+          "effects": {
+            "set_flags": {
+              "found_warning": true
+            },
+            "add_vars": {
+              "tension": 25
+            }
+          }
+        }
+      ],
+      "advance_button_label": "Voltar para a ligacao (passar o codigo)",
+      "next_node": "decisao_senha"
+    },
+    "decisao_senha": {
+      "type": "timed_choice",
+      "duration_seconds": 10,
+      "quote": "\"Os passos pararam na minha porta! Qual e a senha?!\"",
+      "dynamic_context": [
+        {
+          "if_flag": "found_warning",
+          "text": "Voce achou o codigo 4927 — mas tambem leu o aviso: NAO E A HELENA."
+        },
+        {
+          "default": true,
+          "text": "Voce encontrou o codigo 4927. O silencio tambem sera interpretado como uma escolha."
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_truth",
+          "label": "Passar o codigo real (4927)",
+          "sublabel": "Destrancar a porta imediatamente para Helena.",
+          "effects": {
+            "add_vars": {
+              "trust_helena": 35,
+              "tension": 30
+            }
+          },
+          "next_node": "chat_porta_aberta"
+        },
+        {
+          "id": "opt_lie",
+          "label": "Passar um codigo falso (1804)",
+          "sublabel": "Travar o painel e ganhar tempo para entender o que ha la embaixo.",
+          "effects": {
+            "add_vars": {
+              "trust_helena": -30,
+              "tension": 40
+            }
+          },
+          "next_node": "chat_painel_bloqueado"
+        }
+      ],
+      "on_timeout": {
+        "effects": {
+          "add_vars": {
+            "trust_helena": -15
+          }
+        },
+        "next_node": "chat_silencio"
+      }
+    },
+    "chat_porta_aberta": {
+      "type": "ai_chat",
+      "ending_id": "porta_aberta",
+      "character_id": "helena",
+      "display_name": "Helena (?)",
+      "max_turns": 5,
+      "system_notice": "Voce passou 4927. O trinco magnetico destravou com um estalo seco. A ligacao caiu — e 3 segundos depois chegou uma mensagem.",
+      "opening_message": "Obrigada por abrir. Agora finalmente posso sair da Ala B. Por que voce nao olhou melhor o canto esquerdo da foto?",
+      "quick_replies": [
+        "Quem e voce de verdade?",
+        "Cade a Helena?",
+        "Vou chamar a seguranca"
+      ],
+      "scene_prompt": "O jogador caiu na armadilha e abriu a porta. Agora voce revela sutilmente que nao e a Helena. Responda em no maximo 2 frases curtas.",
+      "ai_state_rules": {
+        "allowed_var_deltas": {
+          "trust_helena": [
+            -15,
+            15
+          ],
+          "tension": [
+            -10,
+            20
+          ]
+        }
+      }
+    },
+    "chat_painel_bloqueado": {
+      "type": "ai_chat",
+      "ending_id": "painel_bloqueado",
+      "character_id": "helena",
+      "display_name": "Helena",
+      "max_turns": 5,
+      "system_notice": "Voce passou 1804. O painel apitou vermelho e entrou em bloqueio de 5 minutos. Do outro lado da linha, a voz mudou de tom.",
+      "opening_message": "1804? Engracado... voce viu o que rabiscaram na parede, ne? Tudo bem. Eu sei por qual escada voce entrou.",
+      "quick_replies": [
+        "Como sabe que eu estou aqui?",
+        "O que aconteceu com a Helena?",
+        "Voce esta mentindo"
+      ],
+      "scene_prompt": "O jogador desconfiou e passou um codigo falso. Voce fica fria e ameacadora, tentando intimidar o jogador. Responda em no maximo 2 frases curtas.",
+      "ai_state_rules": {
+        "allowed_var_deltas": {
+          "trust_helena": [
+            -15,
+            10
+          ],
+          "tension": [
+            -5,
+            20
+          ]
+        }
+      }
+    },
+    "chat_silencio": {
+      "type": "ai_chat",
+      "ending_id": "o_silencio",
+      "character_id": "desconhecido",
+      "display_name": "Numero Desconhecido",
+      "max_turns": 5,
+      "system_notice": "O tempo acabou. Voce nao disse nada. Os passos pararam, a ligacao encerrou sozinha e uma nova conversa abriu no seu celular.",
+      "opening_message": "Voce fez bem em ficar quieto. A pessoa naquela chamada nao era a Helena. Ainda estou escondida na sala de geradores.",
+      "quick_replies": [
+        "Helena, e voce mesmo?",
+        "Como posso provar que e voce?",
+        "O que tem no corredor?"
+      ],
+      "scene_prompt": "Voce e a verdadeira Helena escondida na sala de geradores. Tente ganhar a confianca do jogador para ele religar o disjuntor. Responda em no maximo 2 frases curtas.",
+      "ai_state_rules": {
+        "allowed_var_deltas": {
+          "trust_helena": [
+            -10,
+            20
+          ],
+          "tension": [
+            -15,
+            15
+          ]
+        }
+      }
+    }
+  }
+}

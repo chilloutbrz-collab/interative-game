@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07090d" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/src/styles/main.css" />
+  <title>ECOS — Historias Interativas</title>
+</head>
+<body>
+  <div class="phone" id="phone">
+    <div class="screen-flash" id="screen-flash"></div>
+
+    <div class="statusbar">
+      <span id="status-time">02:14</span>
+      <div class="status-right">
+        <span>5G</span>
+        <span class="battery-low">3%</span>
+      </div>
+    </div>
+
+    <!-- TELA 0: PUSH -->
+    <section class="screen active" id="screen-lock">
+      <div>
+        <div class="lock-clock" id="lock-clock">02:14</div>
+        <div class="lock-date" id="lock-date">Carregando episodio...</div>
+
+        <div class="push-card" id="push-card">
+          <div class="push-header">
+            <span>● ECOS • TEMPO REAL</span>
+            <span>agora</span>
+          </div>
+          <div class="push-title" id="push-sender">...</div>
+          <div class="push-body" id="push-body">...</div>
+          <div class="push-hint">Toque para abrir a historia (ativa som) →</div>
+        </div>
+      </div>
+
+      <div class="endings-pill" id="endings-counter">Desfechos descobertos: 0 / 3</div>
+    </section>
+
+    <!-- TELA 1: LIGACAO -->
+    <section class="screen" id="screen-call">
+      <div class="caller-wrap">
+        <div class="avatar-ring ringing" id="caller-avatar">?</div>
+        <div class="caller-name" id="caller-name">...</div>
+        <div class="caller-sub" id="caller-sub">...</div>
+        <div class="call-timer" id="call-timer"></div>
+
+        <div class="wave" id="call-wave">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <div class="transcript-box" id="transcript-box">...</div>
+
+      <div class="call-actions" id="call-actions">
+        <button class="call-btn btn-decline" id="btn-decline" title="Recusar">✕</button>
+        <button class="call-btn btn-accept" id="btn-accept" title="Atender">✆</button>
+      </div>
+
+      <button class="btn-primary" id="btn-open-photo" style="display:none;"></button>
+    </section>
+
+    <!-- TELA 2: LANTERNA + PARALLAX -->
+    <section class="screen" id="screen-flashlight">
+      <div class="hud-top">
+        <div class="hud-row">
+          <div class="hud-pill" id="hud-objective">Incline o celular ou arraste o dedo</div>
+          <div class="hud-pill" id="hud-found">Pistas: 0/0</div>
+        </div>
+        <div class="hud-row">
+          <button class="sensor-btn" id="btn-gyro">Ativar Giroscopio</button>
+          <button class="sensor-btn" id="btn-recenter" style="display:none;">Centralizar</button>
+          <button class="sensor-btn" id="btn-torch">Ligar LED Real</button>
+        </div>
+      </div>
+
+      <div class="scene-viewport" id="scene-viewport">
+        <div class="p-layer p-bg" id="layer-bg">
+          <svg class="corridor-svg" viewBox="0 0 430 800" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#18212f" />
+                <stop offset="100%" stop-color="#0c1018" />
+              </linearGradient>
+              <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#111620" />
+                <stop offset="100%" stop-color="#1d2432" />
+              </linearGradient>
+            </defs>
+            <rect width="430" height="800" fill="url(#wallGrad)" />
+            <polygon points="0,0 130,200 130,560 0,800" fill="#1e2736" stroke="#0a0e14" stroke-width="3"/>
+            <polygon points="430,0 300,200 300,560 430,800" fill="#232e40" stroke="#0a0e14" stroke-width="3"/>
+            <polygon points="130,560 300,560 430,800 0,800" fill="url(#floorGrad)" />
+            <rect x="148" y="220" width="134" height="340" rx="4" fill="#1b222c" stroke="#334155" stroke-width="4"/>
+            <rect x="164" y="246" width="102" height="90" fill="#090d14" stroke="#334155" stroke-width="3"/>
+            <line x1="190" y1="246" x2="190" y2="336" stroke="#475569" stroke-width="4"/>
+            <line x1="215" y1="246" x2="215" y2="336" stroke="#475569" stroke-width="4"/>
+            <line x1="240" y1="246" x2="240" y2="336" stroke="#475569" stroke-width="4"/>
+            <rect x="255" y="388" width="18" height="28" rx="2" fill="#0f172a" stroke="#64748b"/>
+            <circle cx="264" cy="395" r="2.5" fill="#ef4444"/>
+          </svg>
+        </div>
+
+        <div class="p-layer p-mid" id="layer-mid">
+          <svg class="corridor-svg" viewBox="0 0 430 800" preserveAspectRatio="xMidYMid slice">
+            <g transform="translate(36 165) rotate(-6)">
+              <rect width="128" height="44" rx="4" fill="#7f1d1d" stroke="#fca5a5" stroke-width="2"/>
+              <text x="64" y="20" text-anchor="middle" fill="#fef2f2" font-size="11" font-family="monospace" font-weight="bold">ALA B • SUBSOLO</text>
+              <text x="64" y="34" text-anchor="middle" fill="#fecaca" font-size="9" font-family="monospace">ACESSO RESTRITO</text>
+            </g>
+            <rect x="372" y="0" width="18" height="800" fill="#273244" />
+            <path d="M52 460 L82 492 M62 454 L92 486 M72 450 L100 480" stroke="#991b1b" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div id="clues-container"></div>
+        </div>
+
+        <div class="p-layer p-fg" id="layer-fg">
+          <svg class="corridor-svg" viewBox="0 0 430 800" preserveAspectRatio="xMidYMid slice">
+            <path d="M40 0 Q70 110 30 190" stroke="#090d14" stroke-width="6" fill="none"/>
+            <path d="M380 0 Q340 90 390 160" stroke="#090d14" stroke-width="5" fill="none"/>
+          </svg>
+        </div>
+
+        <div class="darkness-mask" id="darkness-mask"></div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="clue-toast" id="clue-toast"></div>
+        <button class="btn-primary" id="btn-to-choice" style="display:none;"></button>
+      </div>
+    </section>
+
+    <!-- TELA 3: DECISAO SOB PRESSAO -->
+    <section class="screen" id="screen-choice">
+      <div class="urgency-vignette"></div>
+
+      <div class="timer-wrap">
+        <div class="timer-label">
+          <span>DECISAO SOB PRESSAO</span>
+          <span id="timer-seconds">10.0s</span>
+        </div>
+        <div class="timer-track">
+          <div class="timer-bar" id="timer-bar"></div>
+        </div>
+      </div>
+
+      <div class="choice-prompt">
+        <div class="choice-quote" id="choice-quote">...</div>
+        <div class="choice-sub" id="choice-context">...</div>
+      </div>
+
+      <div class="choice-buttons" id="choice-buttons"></div>
+    </section>
+
+    <!-- TELA 4: DESFECHO + CHAT -->
+    <section class="screen" id="screen-chat">
+      <div class="chat-header">
+        <div>
+          <div class="chat-title" id="chat-name">...</div>
+          <div class="chat-status" id="chat-status">online • chat interativo</div>
+        </div>
+        <button class="btn-ghost" id="btn-replay">Jogar de novo</button>
+      </div>
+
+      <div class="state-badges">
+        <span class="badge" id="badge-ending">Desfecho: —</span>
+        <span class="badge" id="badge-trust">Confianca: 50%</span>
+        <span class="badge" id="badge-turns">Turnos: 0/5</span>
+      </div>
+
+      <div class="chat-feed" id="chat-feed"></div>
+      <div class="quick-replies" id="quick-replies"></div>
+
+      <form class="chat-input-bar" id="chat-form">
+        <input type="text" id="chat-input" placeholder="Converse livremente com o personagem..." autocomplete="off" maxlength="300" />
+        <button type="submit">Enviar</button>
+      </form>
+    </section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
