@@ -18,6 +18,10 @@ foreach ($f in $required) {
   }
 }
 
+if (Test-Path "public/index.html") {
+  Write-Error "Conflito detectado: public/index.html nao deve coexistir com src/index.html"
+}
+
 $storyFiles = Get-ChildItem -Path "stories" -Filter "*.json"
 if ($storyFiles.Count -eq 0) {
   Write-Error "Nenhum arquivo de historia encontrado em stories/"
@@ -35,6 +39,12 @@ foreach ($sf in $storyFiles) {
     $nodeId = $prop.Name
     $node = $prop.Value
 
+    if ($node.character_id -and -not $json.characters.($node.character_id)) {
+      Write-Error "No '$nodeId' referencia character_id inexistente: '$($node.character_id)'"
+    }
+    if ($node.ending_id -and -not $json.endings.($node.ending_id)) {
+      Write-Error "No '$nodeId' referencia ending_id inexistente: '$($node.ending_id)'"
+    }
     if ($node.next_node -and -not $json.nodes.($node.next_node)) {
       Write-Error "No '$nodeId' aponta para next_node inexistente: '$($node.next_node)'"
     }
@@ -54,6 +64,24 @@ foreach ($sf in $storyFiles) {
           Write-Error "Pista '$($c.id)' fora dos limites 0..100 em '$nodeId'"
         }
       }
+    }
+  }
+}
+
+if (Get-Command node -ErrorAction SilentlyContinue) {
+  $jsFiles = @(
+    "api/chat.js",
+    "src/main.js",
+    "src/engine/audio.js",
+    "src/engine/sensors.js",
+    "src/engine/state.js",
+    "src/screens/renderer.js",
+    "public/sw.js"
+  )
+  foreach ($jf in $jsFiles) {
+    node --check $jf
+    if ($LASTEXITCODE -ne 0) {
+      Write-Error "Erro de sintaxe JS em: $jf"
     }
   }
 }

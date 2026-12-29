@@ -141,7 +141,8 @@ export function createRenderer(story, state) {
 
     const card = document.getElementById('push-card');
     card.classList.remove('show');
-    setTimeout(() => card.classList.add('show'), 350);
+    const delayMs = Number(node.delay_seconds) > 0 ? Number(node.delay_seconds) * 1000 : 350;
+    speechTimeouts.push(setTimeout(() => card.classList.add('show'), delayMs));
 
     card.onclick = () => {
       initAudio();
@@ -221,8 +222,12 @@ export function createRenderer(story, state) {
     showScreen('flashlight');
     foundClueIds.clear();
     clueToast.classList.remove('show');
+    maskEl.classList.remove('flicker');
     btnToChoice.style.display = 'none';
     btnToChoice.textContent = node.advance_button_label;
+
+    document.getElementById('btn-gyro').style.display = node.allow_gyro === false ? 'none' : '';
+    document.getElementById('btn-torch').style.display = node.allow_led_torch === false ? 'none' : '';
 
     const container = document.getElementById('clues-container');
     container.innerHTML = '';
@@ -244,10 +249,10 @@ export function createRenderer(story, state) {
       if (Math.random() < (node.flicker_chance ?? 0.35)) {
         maskEl.classList.add('flicker');
         if (sensors.isTorchOn()) sensors.setTorchState(false);
-        setTimeout(() => {
+        speechTimeouts.push(setTimeout(() => {
           maskEl.classList.remove('flicker');
           if (sensors.hasTorchTrack()) sensors.setTorchState(true);
-        }, 110);
+        }, 110));
       }
     }, 2600);
 
@@ -268,7 +273,11 @@ export function createRenderer(story, state) {
     (node.options || []).forEach(opt => {
       const btn = document.createElement('button');
       btn.className = 'choice-btn';
-      btn.innerHTML = `<strong>${opt.label}</strong><span>${opt.sublabel || ''}</span>`;
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = opt.label || '';
+      const subEl = document.createElement('span');
+      subEl.textContent = opt.sublabel || '';
+      btn.append(titleEl, subEl);
       btn.onclick = () => {
         state.applyEffects(opt.effects);
         playSting();
@@ -335,11 +344,19 @@ export function createRenderer(story, state) {
       feed.scrollTop = feed.scrollHeight;
     };
 
-    if (node.system_notice) addMsg('system', node.system_notice);
-    setTimeout(() => {
+    let openingShown = false;
+    let isSending = false;
+
+    const showOpening = () => {
+      if (openingShown || !node.opening_message) return;
+      openingShown = true;
       addMsg('bot', node.opening_message);
       state.chatHistory.push({ role: 'assistant', text: node.opening_message });
-    }, 450);
+    };
+
+    if (node.system_notice) addMsg('system', node.system_notice);
+    const openingTimer = setTimeout(showOpening, 450);
+    speechTimeouts.push(openingTimer);
 
     const chipsWrap = document.getElementById('quick-replies');
     chipsWrap.innerHTML = '';
@@ -353,11 +370,19 @@ export function createRenderer(story, state) {
 
     const input = document.getElementById('chat-input');
     const form = document.getElementById('chat-form');
+    const submitBtn = form.querySelector('button[type="submit"]');
 
     async function sendChat(rawText) {
       const text = rawText.trim();
-      if (!text || state.chatTurns >= maxTurns) return;
+      if (!text || isSending || state.chatTurns >= maxTurns) return;
 
+      clearTimeout(openingTimer);
+      showOpening();
+
+      isSending = true;
+      if (submitBtn) submitBtn.disabled = true;
+
+      const historySnapshot = state.chatHistory.slice(-6);
       addMsg('user', text);
       state.chatHistory.push({ role: 'user', text });
       state.chatTurns++;
@@ -373,15 +398,16 @@ export function createRenderer(story, state) {
             message: text,
             character_prompt: char.base_prompt,
             scene_prompt: node.scene_prompt,
-            history: state.chatHistory.slice(-6),
+            history: historySnapshot,
             vars: state.vars,
+            flags: state.flags,
             turn: state.chatTurns,
             max_turns: maxTurns,
             allowed_var_deltas: node.ai_state_rules?.allowed_var_deltas || {}
           })
         });
         const data = await res.json();
-        if (data.var_deltas) state.applyEffects({ add_vars: data.var_deltas });
+        if (res.ok && data.var_deltas) state.applyEffects({ add_vars: data.var_deltas });
         const reply = data.reply || '...';
         addMsg('bot', reply);
         state.chatHistory.push({ role: 'assistant', text: reply });
@@ -389,6 +415,9 @@ export function createRenderer(story, state) {
         updateBadges();
       } catch (_) {
         addMsg('bot', 'Sinal perdido no subsolo... tente novamente.');
+      } finally {
+        isSending = false;
+        if (submitBtn) submitBtn.disabled = false;
       }
 
       if (state.chatTurns >= maxTurns) {

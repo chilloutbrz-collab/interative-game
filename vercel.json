@@ -1,4 +1,5 @@
 {
+  "outputDirectory": ".",
   "rewrites": [
     {
       "source": "/",
@@ -11,6 +12,10 @@
     {
       "source": "/sw.js",
       "destination": "/public/sw.js"
+    },
+    {
+      "source": "/assets/(.*)",
+      "destination": "/public/assets/$1"
     }
   ],
   "headers": [
