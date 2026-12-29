@@ -378,7 +378,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .hud-pill {
@@ -396,13 +396,14 @@
       background: rgba(15, 23, 42, 0.88);
       border: 1px solid rgba(56, 189, 248, 0.35);
       color: #e0f2fe;
-      padding: 8px 10px;
+      padding: 8px 8px;
       border-radius: 12px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       backdrop-filter: blur(8px);
       transition: background 0.2s, border-color 0.2s;
+      white-space: nowrap;
     }
     .sensor-btn.active {
       background: rgba(34, 197, 94, 0.2);
@@ -679,7 +680,7 @@
       </button>
     </section>
 
-    <!-- TELA 2: LANTERNA + PARALLAX + GIROSCÓPIO + LED REAL -->
+    <!-- TELA 2: LANTERNA + PARALLAX + GIROSCÓPIO + CENTRALIZAR + LED REAL -->
     <section class="screen" id="screen-flashlight">
       <div class="hud-top">
         <div class="hud-row">
@@ -688,6 +689,7 @@
         </div>
         <div class="hud-row">
           <button class="sensor-btn" id="btn-gyro">Ativar Giroscópio</button>
+          <button class="sensor-btn" id="btn-recenter" style="display:none;">Centralizar</button>
           <button class="sensor-btn" id="btn-torch">Ligar LED Real</button>
         </div>
       </div>
@@ -925,6 +927,8 @@
     let gyroActive = false;
     let baseAlpha = null;
     let baseBeta = null;
+    let baseAccX = null;
+    let baseAccY = null;
     let sensorMode = null; // 'gyro' | 'accel'
     let gyroCheckTimeout = null;
 
@@ -938,6 +942,7 @@
     let torchOn = false;
 
     const btnGyro = document.getElementById('btn-gyro');
+    const btnRecenter = document.getElementById('btn-recenter');
     const btnTorch = document.getElementById('btn-torch');
     const screenFlashEl = document.getElementById('screen-flash');
 
@@ -966,6 +971,21 @@
         rafId = null;
       }
     }
+
+    function recenterSensor(silent = false) {
+      baseAlpha = null;
+      baseBeta = null;
+      baseAccX = null;
+      baseAccY = null;
+      targetX = 50;
+      targetY = 50;
+      if (!silent) {
+        playTone(660, 0.06, 'sine', 0.05);
+        showToast('Posição da lanterna centralizada na postura atual.');
+      }
+    }
+
+    btnRecenter.addEventListener('click', () => recenterSensor(false));
 
     function handleOrientation(e) {
       if (!gyroActive || e.alpha === null || e.beta === null) return;
@@ -999,8 +1019,16 @@
         btnGyro.textContent = 'Acelerômetro: ON';
       }
 
-      targetX = Math.max(5, Math.min(95, 50 + (acc.x / 5) * 45));
-      targetY = Math.max(5, Math.min(95, 50 - ((acc.y - 5) / 5) * 45));
+      if (baseAccX === null) {
+        baseAccX = acc.x;
+        baseAccY = acc.y;
+      }
+
+      const dX = acc.x - baseAccX;
+      const dY = acc.y - baseAccY;
+
+      targetX = Math.max(5, Math.min(95, 50 + (dX / 4) * 45));
+      targetY = Math.max(5, Math.min(95, 50 - (dY / 4) * 45));
     }
 
     async function toggleGyro() {
@@ -1019,22 +1047,23 @@
           }
         }
 
-        baseAlpha = null;
-        baseBeta = null;
+        recenterSensor(true);
         sensorMode = null;
         gyroActive = true;
+        btnRecenter.style.display = 'block';
 
         window.addEventListener('deviceorientation', handleOrientation);
         window.addEventListener('devicemotion', handleMotion);
 
         btnGyro.classList.add('active');
-        btnGyro.textContent = 'Detectando sensor...';
+        btnGyro.textContent = 'Detectando...';
 
         gyroCheckTimeout = setTimeout(() => {
           if (!sensorMode && gyroActive) {
             btnGyro.classList.remove('active');
             btnGyro.classList.add('warn');
             btnGyro.textContent = 'Sensor bloqueado';
+            btnRecenter.style.display = 'none';
             showToast('Nenhum dado de movimento recebido. Verifique "Sensores de movimento" nas permissões do site.');
           }
         }, 1000);
@@ -1049,6 +1078,7 @@
       clearTimeout(gyroCheckTimeout);
       window.removeEventListener('deviceorientation', handleOrientation);
       window.removeEventListener('devicemotion', handleMotion);
+      btnRecenter.style.display = 'none';
       btnGyro.classList.remove('active', 'warn');
       btnGyro.textContent = 'Ativar Giroscópio';
     }
