@@ -926,6 +926,8 @@
     let gyroActive = false;
     let baseBeta = null;
     let baseGamma = null;
+    let sensorMode = null; // 'gyro' | 'accel'
+    let gyroCheckTimeout = null;
 
     let torchStream = null;
     let torchTrack = null;
@@ -943,21 +945,42 @@
     function handleOrientation(e) {
       if (!gyroActive || e.beta === null || e.gamma === null) return;
 
-      // Calibra na primeira leitura (posição natural da mão do jogador)
+      if (sensorMode !== 'gyro') {
+        sensorMode = 'gyro';
+        clearTimeout(gyroCheckTimeout);
+        btnGyro.textContent = 'Giroscópio: ON';
+      }
+
       if (baseBeta === null) {
         baseBeta = e.beta;
         baseGamma = e.gamma;
       }
 
-      const dGamma = e.gamma - baseGamma; // inclinação esquerda/direita
-      const dBeta = e.beta - baseBeta;    // inclinação frente/trás
+      const dGamma = e.gamma - baseGamma;
+      const dBeta = e.beta - baseBeta;
 
-      // Mapeia +-25 graus para 0%..100% da tela
       const pctX = Math.max(5, Math.min(95, 50 + (dGamma / 25) * 50));
       const pctY = Math.max(5, Math.min(95, 50 + (dBeta / 25) * 50));
 
-      const rect = viewport.getBoundingClientRect();
-      updateLightByPercent(pctX, pctY, rect);
+      updateLightByPercent(pctX, pctY, viewport.getBoundingClientRect());
+    }
+
+    function handleMotion(e) {
+      if (!gyroActive || sensorMode === 'gyro') return;
+      const acc = e.accelerationIncludingGravity;
+      if (!acc || (acc.x === null && acc.y === null)) return;
+
+      if (sensorMode !== 'accel') {
+        sensorMode = 'accel';
+        clearTimeout(gyroCheckTimeout);
+        btnGyro.textContent = 'Acelerômetro: ON';
+      }
+
+      // Mapeia inclinação do acelerômetro (-5 a +5 m/s²) para a tela
+      const pctX = Math.max(5, Math.min(95, 50 - (acc.x / 5) * 45));
+      const pctY = Math.max(5, Math.min(95, 50 + ((acc.y - 5) / 5) * 45));
+
+      updateLightByPercent(pctX, pctY, viewport.getBoundingClientRect());
     }
 
     async function toggleGyro() {
@@ -967,37 +990,47 @@
       }
 
       try {
-        // iOS 13+ exige permissão explícita no clique
         if (typeof DeviceOrientationEvent !== 'undefined' &&
             typeof DeviceOrientationEvent.requestPermission === 'function') {
           const res = await DeviceOrientationEvent.requestPermission();
           if (res !== 'granted') {
-            showToast('Permissão do giroscópio negada. Use o dedo para mover a lanterna.');
+            showToast('Permissão de movimento negada.');
             return;
           }
         }
 
-        if (typeof DeviceOrientationEvent === 'undefined') {
-          showToast('Este dispositivo não expõe giroscópio no navegador.');
-          return;
-        }
-
         baseBeta = null;
         baseGamma = null;
+        sensorMode = null;
         gyroActive = true;
+
         window.addEventListener('deviceorientation', handleOrientation);
+        window.addEventListener('devicemotion', handleMotion);
+
         btnGyro.classList.add('active');
-        btnGyro.textContent = 'Giroscópio: ON';
-        showToast('Giroscópio calibrado! Incline o celular para explorar o corredor.');
+        btnGyro.textContent = 'Detectando sensor...';
+
+        // Se nenhum dos dois responder em 1s, avisa o motivo
+        gyroCheckTimeout = setTimeout(() => {
+          if (!sensorMode && gyroActive) {
+            btnGyro.classList.remove('active');
+            btnGyro.classList.add('warn');
+            btnGyro.textContent = 'Sensor bloqueado';
+            showToast('Nenhum dado de movimento recebido. Verifique "Sensores de movimento" nas permissões do site.');
+          }
+        }, 1000);
       } catch (err) {
-        showToast('Não foi possível ativar o giroscópio (precisa de HTTPS).');
+        showToast('Erro ao ativar sensor de movimento.');
       }
     }
 
     function stopGyro() {
       gyroActive = false;
+      sensorMode = null;
+      clearTimeout(gyroCheckTimeout);
       window.removeEventListener('deviceorientation', handleOrientation);
-      btnGyro.classList.remove('active');
+      window.removeEventListener('devicemotion', handleMotion);
+      btnGyro.classList.remove('active', 'warn');
       btnGyro.textContent = 'Ativar Giroscópio';
     }
 
