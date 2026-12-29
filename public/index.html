@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ECOS — Protótipo com Giroscópio e Lanterna</title>
+  <title>ECOS — Protótipo Interativo</title>
   <style>
     :root {
       --bg: #07090d;
@@ -73,7 +73,6 @@
     .status-right { display: flex; align-items: center; gap: 8px; }
     .battery-low { color: var(--danger); animation: blink 1.2s infinite; }
 
-    /* Flash branco na tela (fallback se o aparelho não tiver controle de LED) */
     .screen-flash {
       position: absolute;
       inset: 0;
@@ -296,8 +295,8 @@
     .p-layer {
       position: absolute;
       inset: -24px;
-      transition: transform 0.08s linear;
       pointer-events: none;
+      will-change: transform;
     }
     .p-bg { transform: translate3d(calc(var(--px) * 0.4), calc(var(--py) * 0.4), 0); }
     .p-mid { transform: translate3d(calc(var(--px) * 0.9), calc(var(--py) * 0.9), 0); }
@@ -502,7 +501,7 @@
     .choice-btn strong { display: block; font-size: 15.5px; margin-bottom: 3px; }
     .choice-btn span { font-size: 12.5px; color: var(--muted); }
 
-    /* ================= TELA 4: DESFECHO + MINI-CHAT IA ================= */
+    /* ================= TELA 4: DESFECHO + CHAT ================= */
     #screen-chat { background: var(--bg); padding-top: 40px; }
     .chat-header {
       padding: 12px 16px;
@@ -922,12 +921,17 @@
       heartbeatInterval = null;
     }
 
-    // ================= GIROSCÓPIO + LANTERNA LED REAL =================
+    // ================= GIROSCÓPIO + ACELERÔMETRO + LERP + LED REAL =================
     let gyroActive = false;
+    let baseAlpha = null;
     let baseBeta = null;
-    let baseGamma = null;
     let sensorMode = null; // 'gyro' | 'accel'
     let gyroCheckTimeout = null;
+
+    let targetX = 50, targetY = 50;
+    let currentX = 50, currentY = 50;
+    let rafId = null;
+    const SMOOTHING = 0.14; // 0.08 = mais pesado/suave | 0.22 = mais rápido
 
     let torchStream = null;
     let torchTrack = null;
@@ -942,8 +946,29 @@
       setTimeout(() => screenFlashEl.classList.remove('on'), 110);
     }
 
+    function startLightLoop() {
+      if (rafId) return;
+      const tick = () => {
+        currentX += (targetX - currentX) * SMOOTHING;
+        currentY += (targetY - currentY) * SMOOTHING;
+
+        if (Math.abs(targetX - currentX) > 0.02 || Math.abs(targetY - currentY) > 0.02) {
+          updateLightByPercent(currentX, currentY, viewport.getBoundingClientRect());
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopLightLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
     function handleOrientation(e) {
-      if (!gyroActive || e.beta === null || e.gamma === null) return;
+      if (!gyroActive || e.alpha === null || e.beta === null) return;
 
       if (sensorMode !== 'gyro') {
         sensorMode = 'gyro';
@@ -951,18 +976,16 @@
         btnGyro.textContent = 'Giroscópio: ON';
       }
 
-      if (baseBeta === null) {
+      if (baseAlpha === null) {
+        baseAlpha = e.alpha;
         baseBeta = e.beta;
-        baseGamma = e.gamma;
       }
 
-      const dGamma = e.gamma - baseGamma;
+      const dAlpha = ((e.alpha - baseAlpha + 540) % 360) - 180;
       const dBeta = e.beta - baseBeta;
 
-      const pctX = Math.max(5, Math.min(95, 50 + (dGamma / 25) * 50));
-      const pctY = Math.max(5, Math.min(95, 50 - (dBeta / 25) * 50));
-
-      updateLightByPercent(pctX, pctY, viewport.getBoundingClientRect());
+      targetX = Math.max(5, Math.min(95, 50 - (dAlpha / 30) * 50));
+      targetY = Math.max(5, Math.min(95, 50 - (dBeta / 25) * 50));
     }
 
     function handleMotion(e) {
@@ -976,11 +999,8 @@
         btnGyro.textContent = 'Acelerômetro: ON';
       }
 
-      // Mapeia inclinação do acelerômetro (-5 a +5 m/s²) para a tela
-      const pctX = Math.max(5, Math.min(95, 50 - (acc.x / 5) * 45));
-      const pctY = Math.max(5, Math.min(95, 50 - ((acc.y - 5) / 5) * 45));
-
-      updateLightByPercent(pctX, pctY, viewport.getBoundingClientRect());
+      targetX = Math.max(5, Math.min(95, 50 + (acc.x / 5) * 45));
+      targetY = Math.max(5, Math.min(95, 50 - ((acc.y - 5) / 5) * 45));
     }
 
     async function toggleGyro() {
@@ -999,8 +1019,8 @@
           }
         }
 
+        baseAlpha = null;
         baseBeta = null;
-        baseGamma = null;
         sensorMode = null;
         gyroActive = true;
 
@@ -1010,7 +1030,6 @@
         btnGyro.classList.add('active');
         btnGyro.textContent = 'Detectando sensor...';
 
-        // Se nenhum dos dois responder em 1s, avisa o motivo
         gyroCheckTimeout = setTimeout(() => {
           if (!sensorMode && gyroActive) {
             btnGyro.classList.remove('active');
@@ -1241,7 +1260,10 @@
       clueToast.classList.remove('show');
       btnToChoice.style.display = 'none';
 
-      // Bateria falhando (pisca a lanterna virtual E o LED real se estiver ligado)
+      targetX = 50; targetY = 50;
+      currentX = 50; currentY = 50;
+      startLightLoop();
+
       clearInterval(flickerInt);
       flickerInt = setInterval(() => {
         if (Math.random() < 0.35) {
@@ -1274,7 +1296,9 @@
       const rect = viewport.getBoundingClientRect();
       const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
       const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
-      updateLightByPercent((x / rect.width) * 100, (y / rect.height) * 100, rect);
+      targetX = (x / rect.width) * 100;
+      targetY = (y / rect.height) * 100;
+      startLightLoop();
     }
 
     function checkClueHit(el, lightX, lightY, kind) {
@@ -1320,8 +1344,9 @@
 
     btnToChoice.addEventListener('click', () => {
       clearInterval(flickerInt);
+      stopLightLoop();
       stopGyro();
-      stopTorch(); // desliga câmera e LED ao sair da cena
+      stopTorch();
       enterChoiceScreen();
     });
 
@@ -1479,6 +1504,7 @@
     });
 
     document.getElementById('btn-replay').addEventListener('click', () => {
+      stopLightLoop();
       stopGyro();
       stopTorch();
       showScreen('lock');
