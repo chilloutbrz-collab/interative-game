@@ -960,7 +960,7 @@
       const dBeta = e.beta - baseBeta;
 
       const pctX = Math.max(5, Math.min(95, 50 + (dGamma / 25) * 50));
-      const pctY = Math.max(5, Math.min(95, 50 + (dBeta / 25) * 50));
+      const pctY = Math.max(5, Math.min(95, 50 - (dBeta / 25) * 50));
 
       updateLightByPercent(pctX, pctY, viewport.getBoundingClientRect());
     }
@@ -978,7 +978,7 @@
 
       // Mapeia inclinação do acelerômetro (-5 a +5 m/s²) para a tela
       const pctX = Math.max(5, Math.min(95, 50 - (acc.x / 5) * 45));
-      const pctY = Math.max(5, Math.min(95, 50 + ((acc.y - 5) / 5) * 45));
+      const pctY = Math.max(5, Math.min(95, 50 - ((acc.y - 5) / 5) * 45));
 
       updateLightByPercent(pctX, pctY, viewport.getBoundingClientRect());
     }
