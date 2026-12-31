@@ -11,41 +11,64 @@
 <body>
   <div class="phone" id="phone">
     <div class="screen-flash" id="screen-flash"></div>
+    <div class="fade-curtain" id="fade-curtain"></div>
 
     <div class="statusbar">
-      <span id="status-time">02:14</span>
+      <span id="status-time">00:00</span>
       <div class="status-right">
         <span>5G</span>
         <span class="battery-low">3%</span>
       </div>
     </div>
 
-    <!-- TELA 0: PUSH -->
-    <section class="screen active" id="screen-lock">
+    <!-- TELA: CUTSCENE NARRATIVA -->
+    <section class="screen" id="screen-cutscene">
+      <img class="screen-bg-img" id="cutscene-img" alt="" />
+      <div class="cutscene-scrim"></div>
+
+      <div class="cutscene-top">
+        <div class="cutscene-clock" id="cutscene-clock"></div>
+        <div class="cutscene-location" id="cutscene-location"></div>
+      </div>
+
+      <div class="cutscene-card" id="cutscene-card">
+        <div class="cutscene-text" id="cutscene-text"></div>
+        <div class="cutscene-footer">
+          <div class="beat-dots" id="beat-dots"></div>
+          <span class="cutscene-hint" id="cutscene-hint">Toque para continuar →</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TELA: PUSH NOTIFICATION -->
+    <section class="screen" id="screen-lock">
       <div>
-        <div class="lock-clock" id="lock-clock">02:14</div>
-        <div class="lock-date" id="lock-date">Carregando episodio...</div>
+        <div class="lock-clock" id="lock-clock"></div>
+        <div class="lock-date" id="lock-date"></div>
 
         <div class="push-card" id="push-card">
           <div class="push-header">
             <span>● ECOS • TEMPO REAL</span>
             <span>agora</span>
           </div>
-          <div class="push-title" id="push-sender">...</div>
-          <div class="push-body" id="push-body">...</div>
-          <div class="push-hint">Toque para abrir a historia (ativa som) →</div>
+          <div class="push-title" id="push-sender"></div>
+          <div class="push-body" id="push-body"></div>
+          <div class="push-hint" id="push-cta"></div>
         </div>
       </div>
 
-      <div class="endings-pill" id="endings-counter">Desfechos descobertos: 0 / 3</div>
+      <div class="endings-pill" id="endings-counter"></div>
     </section>
 
-    <!-- TELA 1: LIGACAO -->
+    <!-- TELA: LIGACAO -->
     <section class="screen" id="screen-call">
       <div class="caller-wrap">
-        <div class="avatar-ring ringing" id="caller-avatar">?</div>
-        <div class="caller-name" id="caller-name">...</div>
-        <div class="caller-sub" id="caller-sub">...</div>
+        <div class="avatar-ring ringing" id="caller-avatar">
+          <img class="avatar-img" id="caller-avatar-img" alt="" style="display:none;" />
+          <span id="caller-avatar-initial"></span>
+        </div>
+        <div class="caller-name" id="caller-name"></div>
+        <div class="caller-sub" id="caller-sub"></div>
         <div class="call-timer" id="call-timer"></div>
 
         <div class="wave" id="call-wave">
@@ -53,7 +76,8 @@
         </div>
       </div>
 
-      <div class="transcript-box" id="transcript-box">...</div>
+      <div class="stage-dir" id="call-stage-dir" style="display:none;"></div>
+      <div class="transcript-box" id="transcript-box"></div>
 
       <div class="call-actions" id="call-actions">
         <button class="call-btn btn-decline" id="btn-decline" title="Recusar">✕</button>
@@ -63,12 +87,12 @@
       <button class="btn-primary" id="btn-open-photo" style="display:none;"></button>
     </section>
 
-    <!-- TELA 2: LANTERNA + PARALLAX -->
+    <!-- TELA: INVESTIGACAO COM LANTERNA (9:16) -->
     <section class="screen" id="screen-flashlight">
       <div class="hud-top">
         <div class="hud-row">
-          <div class="hud-pill" id="hud-objective">Incline o celular ou arraste o dedo</div>
-          <div class="hud-pill" id="hud-found">Pistas: 0/0</div>
+          <div class="hud-pill" id="hud-objective"></div>
+          <div class="hud-pill" id="hud-found"></div>
         </div>
         <div class="hud-row">
           <button class="sensor-btn" id="btn-gyro">Ativar Giroscopio</button>
@@ -77,64 +101,34 @@
         </div>
       </div>
 
-      <div class="scene-viewport" id="scene-viewport">
-        <div class="p-layer p-bg" id="layer-bg">
-          <svg class="corridor-svg" viewBox="0 0 430 800" preserveAspectRatio="xMidYMid slice">
-            <defs>
-              <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#18212f" />
-                <stop offset="100%" stop-color="#0c1018" />
-              </linearGradient>
-              <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#111620" />
-                <stop offset="100%" stop-color="#1d2432" />
-              </linearGradient>
-            </defs>
-            <rect width="430" height="800" fill="url(#wallGrad)" />
-            <polygon points="0,0 130,200 130,560 0,800" fill="#1e2736" stroke="#0a0e14" stroke-width="3"/>
-            <polygon points="430,0 300,200 300,560 430,800" fill="#232e40" stroke="#0a0e14" stroke-width="3"/>
-            <polygon points="130,560 300,560 430,800 0,800" fill="url(#floorGrad)" />
-            <rect x="148" y="220" width="134" height="340" rx="4" fill="#1b222c" stroke="#334155" stroke-width="4"/>
-            <rect x="164" y="246" width="102" height="90" fill="#090d14" stroke="#334155" stroke-width="3"/>
-            <line x1="190" y1="246" x2="190" y2="336" stroke="#475569" stroke-width="4"/>
-            <line x1="215" y1="246" x2="215" y2="336" stroke="#475569" stroke-width="4"/>
-            <line x1="240" y1="246" x2="240" y2="336" stroke="#475569" stroke-width="4"/>
-            <rect x="255" y="388" width="18" height="28" rx="2" fill="#0f172a" stroke="#64748b"/>
-            <circle cx="264" cy="395" r="2.5" fill="#ef4444"/>
-          </svg>
+      <div class="flashlight-frame">
+        <div class="scene-viewport" id="scene-viewport">
+          <img class="flashlight-bg-img" id="flashlight-img" alt="" />
+          <div class="hotspots-layer" id="hotspots-layer"></div>
+          <div class="darkness-mask" id="darkness-mask"></div>
         </div>
-
-        <div class="p-layer p-mid" id="layer-mid">
-          <svg class="corridor-svg" viewBox="0 0 430 800" preserveAspectRatio="xMidYMid slice">
-            <g transform="translate(36 165) rotate(-6)">
-              <rect width="128" height="44" rx="4" fill="#7f1d1d" stroke="#fca5a5" stroke-width="2"/>
-              <text x="64" y="20" text-anchor="middle" fill="#fef2f2" font-size="11" font-family="monospace" font-weight="bold">ALA B • SUBSOLO</text>
-              <text x="64" y="34" text-anchor="middle" fill="#fecaca" font-size="9" font-family="monospace">ACESSO RESTRITO</text>
-            </g>
-            <rect x="372" y="0" width="18" height="800" fill="#273244" />
-            <path d="M52 460 L82 492 M62 454 L92 486 M72 450 L100 480" stroke="#991b1b" stroke-width="3" stroke-linecap="round"/>
-          </svg>
-          <div id="clues-container"></div>
-        </div>
-
-        <div class="p-layer p-fg" id="layer-fg">
-          <svg class="corridor-svg" viewBox="0 0 430 800" preserveAspectRatio="xMidYMid slice">
-            <path d="M40 0 Q70 110 30 190" stroke="#090d14" stroke-width="6" fill="none"/>
-            <path d="M380 0 Q340 90 390 160" stroke="#090d14" stroke-width="5" fill="none"/>
-          </svg>
-        </div>
-
-        <div class="darkness-mask" id="darkness-mask"></div>
       </div>
 
       <div class="hud-bottom">
         <div class="clue-toast" id="clue-toast"></div>
         <button class="btn-primary" id="btn-to-choice" style="display:none;"></button>
       </div>
+
+      <div class="clue-modal-backdrop" id="clue-modal" style="display:none;">
+        <div class="clue-modal">
+          <div class="clue-modal-label" id="clue-modal-label"></div>
+          <div class="clue-modal-title" id="clue-modal-title"></div>
+          <div class="clue-modal-text" id="clue-modal-text"></div>
+          <div class="clue-modal-note" id="clue-modal-note"></div>
+          <button class="btn-primary" id="btn-close-clue">Fechar</button>
+        </div>
+      </div>
     </section>
 
-    <!-- TELA 3: DECISAO SOB PRESSAO -->
+    <!-- TELA: DECISAO SOB PRESSAO -->
     <section class="screen" id="screen-choice">
+      <img class="screen-bg-img" id="choice-bg-img" alt="" />
+      <div class="choice-scrim"></div>
       <div class="urgency-vignette"></div>
 
       <div class="timer-wrap">
@@ -148,35 +142,50 @@
       </div>
 
       <div class="choice-prompt">
-        <div class="choice-quote" id="choice-quote">...</div>
-        <div class="choice-sub" id="choice-context">...</div>
+        <div class="choice-stage" id="choice-stage"></div>
+        <div class="choice-quote" id="choice-quote"></div>
+        <div class="choice-sub" id="choice-context"></div>
       </div>
 
       <div class="choice-buttons" id="choice-buttons"></div>
+
+      <div class="timeout-overlay" id="timeout-overlay" style="display:none;">
+        <div class="timeout-stage" id="timeout-stage"></div>
+        <div class="timeout-transcript" id="timeout-transcript"></div>
+      </div>
     </section>
 
-    <!-- TELA 4: DESFECHO + CHAT -->
+    <!-- TELA: DESFECHO + CHAT IA -->
     <section class="screen" id="screen-chat">
       <div class="chat-header">
         <div>
-          <div class="chat-title" id="chat-name">...</div>
+          <div class="chat-title" id="chat-name"></div>
           <div class="chat-status" id="chat-status">online • chat interativo</div>
         </div>
         <button class="btn-ghost" id="btn-replay">Jogar de novo</button>
       </div>
 
+      <div class="chat-cover-wrap" id="chat-cover-wrap">
+        <img class="chat-cover-img" id="chat-cover-img" alt="" />
+        <div class="chat-cover-meta">
+          <span class="badge badge-accent" id="badge-ending"></span>
+          <span class="badge" id="badge-tier"></span>
+        </div>
+      </div>
+
       <div class="state-badges">
-        <span class="badge" id="badge-ending">Desfecho: —</span>
-        <span class="badge" id="badge-trust">Confianca: 50%</span>
-        <span class="badge" id="badge-turns">Turnos: 0/5</span>
+        <span class="badge" id="badge-confianca"></span>
+        <span class="badge" id="badge-tensao"></span>
+        <span class="badge" id="badge-turns"></span>
       </div>
 
       <div class="chat-feed" id="chat-feed"></div>
+      <div class="episode-summary" id="episode-summary" style="display:none;"></div>
       <div class="quick-replies" id="quick-replies"></div>
 
       <form class="chat-input-bar" id="chat-form">
-        <input type="text" id="chat-input" placeholder="Converse livremente com o personagem..." autocomplete="off" maxlength="300" />
-        <button type="submit">Enviar</button>
+        <input type="text" id="chat-input" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="300" />
+        <button type="submit" id="chat-submit">Enviar</button>
       </form>
     </section>
   </div>

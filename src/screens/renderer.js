@@ -1,13 +1,17 @@
 import {
   initAudio, playTone, startRinging, stopRinging,
   startAmbience, stopAmbience, playSting, playHeartbeat,
-  stopHeartbeat, playCallAudio, stopCallAudio
+  stopHeartbeat, playCallAudio, stopCallAudio, vibrate
 } from '../engine/audio.js';
 import { createSensorController } from '../engine/sensors.js';
 
 export function createRenderer(story, state) {
   const phoneEl = document.getElementById('phone');
+  const fadeCurtain = document.getElementById('fade-curtain');
+  const statusTimeEl = document.getElementById('status-time');
+
   const screens = {
+    cutscene: document.getElementById('screen-cutscene'),
     lock: document.getElementById('screen-lock'),
     call: document.getElementById('screen-call'),
     flashlight: document.getElementById('screen-flashlight'),
@@ -18,19 +22,32 @@ export function createRenderer(story, state) {
   let callTimerInt = null;
   let choiceTimerInt = null;
   let flickerInt = null;
-  let speechTimeouts = [];
-  let activeClues = [];
-  let foundClueIds = new Set();
+  let callFallbackTimer = null;
+  let timeouts = [];
+  let activeHotspots = [];
+  let dwellMap = new Map();
+  let foundHotspotIds = new Set();
 
   const viewport = document.getElementById('scene-viewport');
   const maskEl = document.getElementById('darkness-mask');
   const clueToast = document.getElementById('clue-toast');
   const hudFound = document.getElementById('hud-found');
   const btnToChoice = document.getElementById('btn-to-choice');
+  const clueModal = document.getElementById('clue-modal');
+
+  function trackTimeout(fn, ms) {
+    const id = setTimeout(fn, ms);
+    timeouts.push(id);
+    return id;
+  }
 
   function showScreen(name) {
     Object.values(screens).forEach(s => s.classList.remove('active'));
     screens[name].classList.add('active');
+  }
+
+  function setClock(clockText) {
+    if (clockText) statusTimeEl.textContent = clockText;
   }
 
   function shakePhone() {
@@ -50,6 +67,27 @@ export function createRenderer(story, state) {
       `Desfechos descobertos: ${state.endingsUnlocked.size} / ${total}`;
   }
 
+  function cleanupScene() {
+    timeouts.forEach(clearTimeout);
+    timeouts = [];
+    clearInterval(callTimerInt);
+    callTimerInt = null;
+    clearInterval(choiceTimerInt);
+    choiceTimerInt = null;
+    clearInterval(flickerInt);
+    flickerInt = null;
+    clearTimeout(callFallbackTimer);
+    callFallbackTimer = null;
+    stopRinging();
+    stopHeartbeat();
+    stopCallAudio();
+    sensors.stopLightLoop();
+    sensors.stopGyro();
+    sensors.stopTorch();
+    fadeCurtain.classList.remove('on');
+    clueModal.style.display = 'none';
+  }
+
   const sensors = createSensorController({
     viewport,
     btnGyro: document.getElementById('btn-gyro'),
@@ -60,218 +98,438 @@ export function createRenderer(story, state) {
     onPosition: (pctX, pctY) => {
       viewport.style.setProperty('--lx', `${pctX}%`);
       viewport.style.setProperty('--ly', `${pctY}%`);
-      const normX = (pctX / 100 - 0.5) * -22;
-      const normY = (pctY / 100 - 0.5) * -22;
-      viewport.style.setProperty('--px', `${normX.toFixed(1)}px`);
-      viewport.style.setProperty('--py', `${normY.toFixed(1)}px`);
-
-      const rect = viewport.getBoundingClientRect();
-      const x = (pctX / 100) * rect.width;
-      const y = (pctY / 100) * rect.height;
-      checkClues(x, y, rect);
+      updateHotspotLit(pctX, pctY);
     }
   });
 
   viewport.addEventListener('pointermove', e => sensors.setPointer(e.clientX, e.clientY));
   viewport.addEventListener('pointerdown', e => sensors.setPointer(e.clientX, e.clientY));
 
-  function checkClues(lightX, lightY, vRect) {
-    activeClues.forEach(({ clue, el }) => {
-      if (foundClueIds.has(clue.id)) return;
-      const cRect = el.getBoundingClientRect();
-      const cx = (cRect.left - vRect.left) + cRect.width / 2;
-      const cy = (cRect.top - vRect.top) + cRect.height / 2;
-      if (Math.hypot(lightX - cx, lightY - cy) < (clue.radius_px || 78)) {
-        foundClueIds.add(clue.id);
-        el.classList.add('found');
-        state.applyEffects(clue.effects);
-        if (clue.sfx === 'sting') playSting();
-        else {
-          playTone(740, 0.14, 'sine', 0.08);
-          playTone(980, 0.18, 'sine', 0.08, 0.1);
-        }
-        if (clue.shake) shakePhone();
-        if (clue.flash_screen && !sensors.isTorchOn()) sensors.triggerScreenFlash();
-        if (clue.toast) showToast(clue.toast);
-        hudFound.textContent = `Pistas: ${foundClueIds.size}/${activeClues.length}`;
+  let activeDwellMs = 700;
 
-        const allRequiredFound = activeClues
-          .filter(c => c.clue.required_to_advance)
-          .every(c => foundClueIds.has(c.clue.id));
-        if (allRequiredFound) btnToChoice.style.display = 'block';
+  function updateHotspotLit(lightPctX, lightPctY) {
+    const now = Date.now();
+    activeHotspots.forEach(({ hs, el }) => {
+      const dist = Math.hypot(lightPctX - hs.x_pct, lightPctY - hs.y_pct);
+      const hitRadius = Math.max(14, Number(hs.radius_pct || 12) + 6);
+      if (dist <= hitRadius) {
+        if (!dwellMap.has(hs.id)) dwellMap.set(hs.id, now);
+        const elapsed = now - dwellMap.get(hs.id);
+        if (elapsed >= Math.min(250, activeDwellMs) || foundHotspotIds.has(hs.id)) {
+          el.classList.add('lit');
+        }
+      } else {
+        dwellMap.delete(hs.id);
+        if (!foundHotspotIds.has(hs.id)) el.classList.remove('lit');
       }
     });
   }
 
-  function cleanupScene() {
-    speechTimeouts.forEach(clearTimeout);
-    speechTimeouts = [];
-    clearInterval(callTimerInt);
-    clearInterval(choiceTimerInt);
-    clearInterval(flickerInt);
-    stopRinging();
-    stopHeartbeat();
-    stopCallAudio();
-    sensors.stopLightLoop();
-    sensors.stopGyro();
-    sensors.stopTorch();
-  }
-
-  function goToNode(nodeId) {
+  function goToScene(sceneId) {
     cleanupScene();
-    state.currentNodeId = nodeId;
-    const node = story.nodes[nodeId];
-    if (!node) return;
+    const scene = state.getScene(sceneId);
+    if (!scene) return;
+    state.currentSceneId = scene.id;
+    setClock(scene.clock_display);
 
-    if (node.type === 'push_notification') renderPush(node);
-    else if (node.type === 'phone_call') renderCall(node);
-    else if (node.type === 'flashlight_scene') renderFlashlight(node);
-    else if (node.type === 'timed_choice') renderChoice(node);
-    else if (node.type === 'ai_chat') renderChat(node);
+    if (scene.type === 'narrative_cutscene') renderCutscene(scene);
+    else if (scene.type === 'push_notification') renderPush(scene);
+    else if (scene.type === 'live_call') renderLiveCall(scene);
+    else if (scene.type === 'flashlight_investigation') renderFlashlight(scene);
+    else if (scene.type === 'timed_decision') renderTimedDecision(scene);
   }
 
-  function renderPush(node) {
+  function goToEnding(endingId) {
+    cleanupScene();
+    const ending = state.getEnding(endingId);
+    if (!ending) return;
+    state.unlockEnding(ending.id);
+    renderEndingChat(ending);
+  }
+
+  /* ==================== CUTSCENE NARRATIVA ==================== */
+  function renderCutscene(scene) {
+    showScreen('cutscene');
+    const bgImg = document.getElementById('cutscene-img');
+    const imgSrc = state.resolveImage(scene.image_key);
+    bgImg.src = imgSrc || '';
+    bgImg.style.display = imgSrc ? 'block' : 'none';
+
+    document.getElementById('cutscene-clock').textContent = scene.clock_display || '';
+    document.getElementById('cutscene-location').textContent = scene.location_label || '';
+
+    const beats = scene.beats || [];
+    const textEl = document.getElementById('cutscene-text');
+    const dotsEl = document.getElementById('beat-dots');
+    const hintEl = document.getElementById('cutscene-hint');
+    const cardEl = document.getElementById('screen-cutscene');
+
+    let index = 0;
+    let audioStarted = false;
+    let advancing = false;
+
+    const renderDots = () => {
+      dotsEl.innerHTML = '';
+      beats.forEach((_, i) => {
+        const d = document.createElement('span');
+        d.className = `beat-dot ${i === index ? 'active' : i < index ? 'done' : ''}`;
+        dotsEl.appendChild(d);
+      });
+    };
+
+    const showBeat = () => {
+      const beat = beats[index];
+      if (!beat) return;
+      textEl.textContent = beat.text || '';
+      if (beat.set_flag) state.setFlag(beat.set_flag, true);
+      if (beat.sfx_cue === 'impacto_teto') {
+        playSting();
+        shakePhone();
+      } else if (beat.sfx_cue === 'trava_fechando') {
+        playTone(180, 0.25, 'square', 0.06);
+        vibrate([80, 40, 120]);
+      }
+      hintEl.textContent = index === beats.length - 1 ? 'Toque para prosseguir →' : 'Toque para continuar →';
+      renderDots();
+    };
+
+    showBeat();
+
+    cardEl.onclick = () => {
+      if (advancing) return;
+      initAudio();
+      if (!audioStarted) {
+        audioStarted = true;
+        const sfxUrl = state.resolveAudio(scene.audio_key);
+        if (sfxUrl) playCallAudio(sfxUrl);
+      }
+      const currentBeat = beats[index];
+      if (index < beats.length - 1) {
+        index++;
+        playTone(460, 0.05, 'sine', 0.03);
+        showBeat();
+      } else {
+        advancing = true;
+        if (currentBeat?.transition === 'fade_to_black') {
+          fadeCurtain.classList.add('on');
+          trackTimeout(() => goToScene(scene.next_scene_id), 680);
+        } else {
+          goToScene(scene.next_scene_id);
+        }
+      }
+    };
+  }
+
+  /* ==================== PUSH NOTIFICATION ==================== */
+  function renderPush(scene) {
     showScreen('lock');
     updateEndingsCounter();
-    document.getElementById('lock-clock').textContent = node.clock || '02:14';
-    document.getElementById('status-time').textContent = node.clock || '02:14';
-    document.getElementById('lock-date').textContent = node.date_label || story.title;
-    document.getElementById('push-sender').textContent = node.sender;
-    document.getElementById('push-body').textContent = node.body;
+    document.getElementById('lock-clock').textContent = scene.clock_display || '';
+    document.getElementById('lock-date').textContent = story.episode?.title || '';
+    document.getElementById('push-sender').textContent = scene.sender || '';
+    document.getElementById('push-body').textContent = scene.message || '';
+    document.getElementById('push-cta').textContent = scene.cta_label ? `${scene.cta_label} →` : '';
 
     const card = document.getElementById('push-card');
     card.classList.remove('show');
-    const delayMs = Number(node.delay_seconds) > 0 ? Number(node.delay_seconds) * 1000 : 350;
-    speechTimeouts.push(setTimeout(() => card.classList.add('show'), delayMs));
+    trackTimeout(() => {
+      card.classList.add('show');
+      if (Array.isArray(scene.vibration_pattern_ms)) vibrate(scene.vibration_pattern_ms);
+    }, 350);
 
     card.onclick = () => {
       initAudio();
       playTone(880, 0.12, 'sine', 0.06);
-      goToNode(node.next_node);
+      goToScene(scene.next_scene_id);
     };
   }
 
-  function renderCall(node) {
+  /* ==================== LIGACAO AO VIVO ==================== */
+  function renderLiveCall(scene) {
     showScreen('call');
-    const char = story.characters[node.character_id] || { name: 'Desconhecido', initial: '?' };
+    const avatarImg = document.getElementById('caller-avatar-img');
+    const avatarInitial = document.getElementById('caller-avatar-initial');
     const avatar = document.getElementById('caller-avatar');
     const sub = document.getElementById('caller-sub');
     const timer = document.getElementById('call-timer');
     const wave = document.getElementById('call-wave');
+    const stageDir = document.getElementById('call-stage-dir');
     const box = document.getElementById('transcript-box');
     const actions = document.getElementById('call-actions');
+    const btnDecline = document.getElementById('btn-decline');
+    const btnAccept = document.getElementById('btn-accept');
     const btnNext = document.getElementById('btn-open-photo');
 
-    avatar.textContent = char.initial || char.name[0];
+    const imgUrl = state.resolveImage(scene.avatar_key || story.character?.avatar_key);
+    if (imgUrl) {
+      avatarImg.src = imgUrl;
+      avatarImg.style.display = 'block';
+      avatarInitial.style.display = 'none';
+    } else {
+      avatarImg.style.display = 'none';
+      avatarInitial.style.display = 'block';
+      avatarInitial.textContent = (scene.caller_name || '?')[0];
+    }
+
     avatar.classList.add('ringing');
-    document.getElementById('caller-name').textContent = char.name;
-    sub.textContent = node.subtitle;
+    document.getElementById('caller-name').textContent = scene.caller_name || '';
+    sub.textContent = scene.caller_subtitle || '';
     timer.textContent = '';
     wave.classList.remove('on');
-    box.classList.remove('visible');
-    box.textContent = '...';
+    stageDir.style.display = 'none';
+    stageDir.textContent = '';
+    box.classList.remove('visible', 'reject-alert');
+    box.textContent = '';
     actions.style.display = 'flex';
+    btnDecline.disabled = false;
+    btnAccept.disabled = false;
     btnNext.style.display = 'none';
-    btnNext.textContent = node.action_label;
+    btnNext.textContent = scene.cta_after_call || '';
     startRinging();
 
-    document.getElementById('btn-decline').onclick = () => {
-      if (node.on_decline?.shake) shakePhone();
-      playTone(220, 0.2, 'triangle', 0.08);
-      sub.textContent = node.on_decline?.retry_subtitle || 'Ligando novamente...';
+    let callAccepted = false;
+    let callFinished = false;
+    let lastLineOrder = -1;
+
+    const lines = scene.lines || [];
+    const durationSec = Number(scene.duration_sec || 21);
+
+    const updateSubtitleForTime = (tSec) => {
+      const current = lines.find(l => tSec >= l.start_sec && tSec < l.end_sec)
+        || (tSec >= durationSec ? lines[lines.length - 1] : null);
+      if (current && current.order !== lastLineOrder) {
+        lastLineOrder = current.order;
+        box.textContent = current.text || '';
+        if (current.stage_direction) {
+          stageDir.textContent = current.stage_direction;
+          stageDir.style.display = 'block';
+        } else {
+          stageDir.style.display = 'none';
+        }
+      }
     };
 
-    document.getElementById('btn-accept').onclick = () => {
+    const finishCall = () => {
+      if (callFinished) return;
+      callFinished = true;
+      clearInterval(callTimerInt);
+      clearTimeout(callFallbackTimer);
+      wave.classList.remove('on');
+      btnNext.style.display = 'block';
+    };
+
+    const startFallbackTimeline = () => {
+      const startedAt = Date.now();
+      clearInterval(callTimerInt);
+      callTimerInt = setInterval(() => {
+        const elapsed = (Date.now() - startedAt) / 1000;
+        timer.textContent = `00:${String(Math.floor(elapsed)).padStart(2, '0')}`;
+        updateSubtitleForTime(elapsed);
+        if (elapsed >= durationSec) finishCall();
+      }, 200);
+    };
+
+    btnDecline.onclick = () => {
+      if (callAccepted) return;
+      const rej = scene.on_reject;
+      if (!rej) return;
       stopRinging();
+      shakePhone();
+      vibrate([180, 80, 180]);
+      if (rej.set_flag) state.setFlag(rej.set_flag, true);
+
+      box.classList.add('visible', 'reject-alert');
+      box.textContent = rej.text || '';
+      actions.style.display = 'none';
+
+      const rejAudioUrl = state.resolveAudio(rej.audio_key);
+      if (rejAudioUrl) playCallAudio(rejAudioUrl);
+
+      const retryMs = Number(rej.retry_delay_ms || 2000);
+      trackTimeout(() => {
+        if (callAccepted) return;
+        box.classList.remove('reject-alert');
+        actions.style.display = 'flex';
+        startRinging();
+      }, retryMs);
+    };
+
+    btnAccept.onclick = () => {
+      if (callAccepted) return;
+      callAccepted = true;
+      initAudio();
+      stopRinging();
+      stopCallAudio();
       startAmbience();
-      playCallAudio(node.audio_url);
       avatar.classList.remove('ringing');
-      sub.textContent = 'Em chamada • Sinal fraco';
       actions.style.display = 'none';
       wave.classList.add('on');
+      box.classList.remove('reject-alert');
       box.classList.add('visible');
-
-      let sec = 0;
       timer.textContent = '00:00';
-      callTimerInt = setInterval(() => {
-        sec++;
-        timer.textContent = `00:${String(sec).padStart(2, '0')}`;
-      }, 1000);
+      updateSubtitleForTime(0);
 
-      let lastAt = 0;
-      (node.subtitles || []).forEach(line => {
-        lastAt = Math.max(lastAt, line.at_ms);
-        speechTimeouts.push(setTimeout(() => {
-          box.textContent = line.text;
-          playTone(320 + Math.random() * 80, 0.09, 'sine', 0.04);
-        }, line.at_ms));
-      });
+      const audioUrl = state.resolveAudio(scene.audio_key);
+      let usingFallback = false;
 
-      speechTimeouts.push(setTimeout(() => {
-        btnNext.style.display = 'block';
-      }, lastAt + 800));
+      if (audioUrl) {
+        callTimerInt = setInterval(() => {}, 1000);
+        playCallAudio(audioUrl, {
+          onTimeUpdate: (t) => {
+            if (usingFallback) return;
+            timer.textContent = `00:${String(Math.floor(t)).padStart(2, '0')}`;
+            updateSubtitleForTime(t);
+          },
+          onEnded: finishCall,
+          onError: () => {
+            if (usingFallback || callFinished) return;
+            usingFallback = true;
+            startFallbackTimeline();
+          }
+        });
+        callFallbackTimer = trackTimeout(() => {
+          if (!callFinished && lastLineOrder <= 1) {
+            usingFallback = true;
+            startFallbackTimeline();
+          }
+        }, 2500);
+      } else {
+        usingFallback = true;
+        startFallbackTimeline();
+      }
     };
 
     btnNext.onclick = () => {
       playTone(620, 0.08, 'triangle', 0.06);
-      goToNode(node.next_node);
+      goToScene(scene.next_scene_id);
     };
   }
 
-  function renderFlashlight(node) {
+  /* ==================== INVESTIGACAO LANTERNA 9:16 ==================== */
+  function renderFlashlight(scene) {
     showScreen('flashlight');
-    foundClueIds.clear();
+    foundHotspotIds.clear();
+    dwellMap.clear();
     clueToast.classList.remove('show');
     maskEl.classList.remove('flicker');
+    clueModal.style.display = 'none';
+
+    const cfg = scene.flashlight_config || {};
+    activeDwellMs = Number(cfg.dwell_ms_to_highlight || 700);
+    viewport.style.setProperty('--dark-op', String(cfg.darkness_opacity ?? 0.94));
+    viewport.style.setProperty('--lx', '50%');
+    viewport.style.setProperty('--ly', '50%');
+
+    const bgImg = document.getElementById('flashlight-img');
+    const imgUrl = state.resolveImage(scene.image_key);
+    bgImg.src = imgUrl || '';
+    bgImg.style.display = imgUrl ? 'block' : 'none';
+
+    document.getElementById('hud-objective').textContent = scene.instruction || '';
+    document.getElementById('btn-gyro').style.display = cfg.allow_gyro === false ? 'none' : '';
+    document.getElementById('btn-torch').style.display = '';
+
+    const advanceCfg = scene.advance_condition || {};
+    const requiredFlags = advanceCfg.required_flags || [];
     btnToChoice.style.display = 'none';
-    btnToChoice.textContent = node.advance_button_label;
+    btnToChoice.textContent = advanceCfg.cta_label || '';
 
-    document.getElementById('btn-gyro').style.display = node.allow_gyro === false ? 'none' : '';
-    document.getElementById('btn-torch').style.display = node.allow_led_torch === false ? 'none' : '';
+    const checkAdvanceUnlocked = () => {
+      const unlocked = requiredFlags.every(flag => state.flags[flag] === true);
+      btnToChoice.style.display = unlocked ? 'block' : 'none';
+    };
 
-    const container = document.getElementById('clues-container');
-    container.innerHTML = '';
-    activeClues = (node.clues || []).map(clue => {
-      const el = document.createElement('div');
-      el.className = `clue-tag style-${clue.style || 'code'}`;
-      el.style.left = `${clue.x_pct}%`;
-      el.style.top = `${clue.y_pct}%`;
-      el.textContent = clue.text;
-      container.appendChild(el);
-      return { clue, el };
+    const layer = document.getElementById('hotspots-layer');
+    layer.innerHTML = '';
+
+    const hotspots = scene.hotspots || [];
+    activeHotspots = hotspots.map(hs => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `hotspot-btn ${hs.secret ? 'secret' : ''}`;
+      btn.style.left = `${hs.x_pct}%`;
+      btn.style.top = `${hs.y_pct}%`;
+      const sizePct = Math.max(12, Number(hs.radius_pct || 12) * 1.6);
+      btn.style.width = `${sizePct}%`;
+      btn.style.aspectRatio = '1 / 1';
+      btn.setAttribute('aria-label', hs.label || '');
+
+      const dot = document.createElement('span');
+      dot.className = 'hotspot-dot';
+      btn.appendChild(dot);
+
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (!foundHotspotIds.has(hs.id)) {
+          foundHotspotIds.add(hs.id);
+          btn.classList.add('found', 'lit');
+          if (hs.set_flag) state.setFlag(hs.set_flag, true);
+          if (hs.secret) {
+            playSting();
+            shakePhone();
+          } else {
+            playTone(740, 0.14, 'sine', 0.08);
+            playTone(980, 0.18, 'sine', 0.08, 0.1);
+          }
+          hudFound.textContent = `Pistas: ${foundHotspotIds.size}/${hotspots.length}`;
+          checkAdvanceUnlocked();
+        }
+        document.getElementById('clue-modal-label').textContent = hs.label || '';
+        document.getElementById('clue-modal-title').textContent = hs.overlay_title || '';
+        document.getElementById('clue-modal-text').textContent = hs.overlay_text || '';
+        document.getElementById('clue-modal-note').textContent = hs.note || '';
+        clueModal.style.display = 'flex';
+      };
+
+      layer.appendChild(btn);
+      return { hs, el: btn };
     });
 
-    hudFound.textContent = `Pistas: 0/${activeClues.length}`;
+    document.getElementById('btn-close-clue').onclick = () => {
+      clueModal.style.display = 'none';
+    };
+
+    hudFound.textContent = `Pistas: 0/${hotspots.length}`;
     sensors.resetPosition();
     sensors.startLightLoop();
+    checkAdvanceUnlocked();
 
     flickerInt = setInterval(() => {
-      if (Math.random() < (node.flicker_chance ?? 0.35)) {
+      if (Math.random() < 0.28) {
         maskEl.classList.add('flicker');
         if (sensors.isTorchOn()) sensors.setTorchState(false);
-        speechTimeouts.push(setTimeout(() => {
+        trackTimeout(() => {
           maskEl.classList.remove('flicker');
           if (sensors.hasTorchTrack()) sensors.setTorchState(true);
-        }, 110));
+        }, 110);
       }
-    }, 2600);
+    }, 2800);
 
-    btnToChoice.onclick = () => goToNode(node.next_node);
+    btnToChoice.onclick = () => goToScene(scene.next_scene_id);
   }
 
-  function renderChoice(node) {
+  /* ==================== DECISAO SOB PRESSAO ==================== */
+  function renderTimedDecision(scene) {
     showScreen('choice');
-    document.getElementById('choice-quote').textContent = node.quote;
+    const bgImg = document.getElementById('choice-bg-img');
+    const imgUrl = state.resolveImage(scene.image_key);
+    bgImg.src = imgUrl || '';
+    bgImg.style.display = imgUrl ? 'block' : 'none';
 
-    const ctxObj = (node.dynamic_context || []).find(c =>
-      (c.if_flag && state.flags[c.if_flag]) || c.default
-    );
-    document.getElementById('choice-context').textContent = ctxObj ? ctxObj.text : '';
+    document.getElementById('choice-stage').textContent = scene.stage_direction || '';
+    document.getElementById('choice-quote').textContent = scene.prompt_speech || '';
+    document.getElementById('choice-context').textContent = '';
+
+    const timeoutOverlay = document.getElementById('timeout-overlay');
+    timeoutOverlay.style.display = 'none';
 
     const btnsWrap = document.getElementById('choice-buttons');
     btnsWrap.innerHTML = '';
-    (node.options || []).forEach(opt => {
+    let decided = false;
+
+    (scene.options || []).forEach(opt => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'choice-btn';
       const titleEl = document.createElement('strong');
       titleEl.textContent = opt.label || '';
@@ -279,16 +537,20 @@ export function createRenderer(story, state) {
       subEl.textContent = opt.sublabel || '';
       btn.append(titleEl, subEl);
       btn.onclick = () => {
+        if (decided) return;
+        decided = true;
+        clearInterval(choiceTimerInt);
+        state.decisionId = opt.id;
         state.applyEffects(opt.effects);
         playSting();
         shakePhone();
         stopAmbience();
-        goToNode(opt.next_node);
+        goToEnding(opt.ending_id);
       };
       btnsWrap.appendChild(btn);
     });
 
-    const total = Number(node.duration_seconds || 10);
+    const total = Number(scene.timer_seconds || 10);
     let left = total;
     const bar = document.getElementById('timer-bar');
     const secEl = document.getElementById('timer-seconds');
@@ -301,35 +563,71 @@ export function createRenderer(story, state) {
       secEl.textContent = `${left.toFixed(1)}s`;
       bar.style.width = `${(left / total) * 100}%`;
       if (left <= 4.0 && left > 3.85) playHeartbeat(420);
-      if (left <= 0) {
+      if (left <= 0 && !decided) {
+        decided = true;
         clearInterval(choiceTimerInt);
-        state.applyEffects(node.on_timeout?.effects);
+        stopHeartbeat();
+        stopAmbience();
+
+        const to = scene.timeout_option;
+        if (!to) return;
+        state.decisionId = to.id;
+        state.applyEffects(to.effects);
         playSting();
         shakePhone();
-        stopAmbience();
-        goToNode(node.on_timeout.next_node);
+
+        document.getElementById('timeout-stage').textContent = to.stage_direction || '';
+        document.getElementById('timeout-transcript').textContent = to.transcript ? `"${to.transcript}"` : '';
+        timeoutOverlay.style.display = 'flex';
+
+        const toAudioUrl = state.resolveAudio(to.audio_key);
+        let routed = false;
+        const routeNow = () => {
+          if (routed) return;
+          routed = true;
+          goToEnding(to.ending_id);
+        };
+
+        if (toAudioUrl) {
+          playCallAudio(toAudioUrl, {
+            onEnded: () => trackTimeout(routeNow, 700),
+            onError: () => trackTimeout(routeNow, 2600)
+          });
+          trackTimeout(routeNow, 5200);
+        } else {
+          trackTimeout(routeNow, 2800);
+        }
       }
     }, 100);
   }
 
-  function renderChat(node) {
+  /* ==================== DESFECHO + CHAT IA ==================== */
+  function renderEndingChat(ending) {
     showScreen('chat');
     state.chatHistory = [];
-    state.chatTurns = 0;
-    state.unlockEnding(node.ending_id);
-    updateEndingsCounter();
+    state.chatTurnsUsed = 0;
 
-    const char = story.characters[node.character_id] || { name: 'Personagem' };
-    const ending = story.endings?.[node.ending_id];
-    const maxTurns = node.max_turns || 5;
+    const aiCfg = story.ai_chat || {};
+    const maxTurns = Number(aiCfg.max_turns || 5);
 
-    document.getElementById('chat-name').textContent = node.display_name || char.name;
-    document.getElementById('badge-ending').textContent = ending ? ending.title : 'Desfecho';
+    document.getElementById('chat-name').textContent = story.character?.name || '';
+    document.getElementById('chat-status').textContent = 'online • chat interativo';
+    document.getElementById('badge-ending').textContent = ending.title || '';
+    document.getElementById('badge-tier').textContent = ending.tier ? `Final ${ending.tier}` : '';
+
+    const coverImg = document.getElementById('chat-cover-img');
+    const coverUrl = state.resolveImage(ending.image_key);
+    coverImg.src = coverUrl || '';
+    document.getElementById('chat-cover-wrap').style.display = coverUrl ? 'block' : 'none';
+
+    const summaryEl = document.getElementById('episode-summary');
+    summaryEl.style.display = 'none';
+    summaryEl.innerHTML = '';
 
     const updateBadges = () => {
-      const trust = state.vars.trust_helena ?? 50;
-      document.getElementById('badge-trust').textContent = `Confianca: ${trust}%`;
-      document.getElementById('badge-turns').textContent = `Turnos: ${state.chatTurns}/${maxTurns}`;
+      document.getElementById('badge-confianca').textContent = `Confianca: ${state.metrics.confianca ?? 0}`;
+      document.getElementById('badge-tensao').textContent = `Tensao: ${state.metrics.tensao ?? 0}`;
+      document.getElementById('badge-turns').textContent = `Turnos: ${state.chatTurnsUsed}/${maxTurns}`;
     };
     updateBadges();
 
@@ -348,44 +646,81 @@ export function createRenderer(story, state) {
     let isSending = false;
 
     const showOpening = () => {
-      if (openingShown || !node.opening_message) return;
+      if (openingShown || !ending.first_message) return;
       openingShown = true;
-      addMsg('bot', node.opening_message);
-      state.chatHistory.push({ role: 'assistant', text: node.opening_message });
+      addMsg('bot', ending.first_message);
+      state.chatHistory.push({ role: 'assistant', text: ending.first_message });
     };
 
-    if (node.system_notice) addMsg('system', node.system_notice);
-    const openingTimer = setTimeout(showOpening, 450);
-    speechTimeouts.push(openingTimer);
+    if (ending.system_notice) addMsg('system', ending.system_notice);
+    const openingTimer = trackTimeout(showOpening, 420);
 
     const chipsWrap = document.getElementById('quick-replies');
     chipsWrap.innerHTML = '';
-    (node.quick_replies || []).forEach(text => {
+    const chipBtns = [];
+
+    (ending.quick_replies || []).forEach(qr => {
+      const hasReq = Boolean(qr.requires_flag);
+      const passed = !hasReq || state.flags[qr.requires_flag] === true;
+      const label = passed ? qr.text : qr.fallback_text;
+      if (!label) return;
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'chip';
-      b.textContent = text;
-      b.onclick = () => sendChat(text);
+      b.textContent = label;
+      b.onclick = () => sendChat(label);
       chipsWrap.appendChild(b);
+      chipBtns.push(b);
     });
 
     const input = document.getElementById('chat-input');
     const form = document.getElementById('chat-form');
-    const submitBtn = form.querySelector('button[type="submit"]');
+    const submitBtn = document.getElementById('chat-submit');
+    input.disabled = false;
+    submitBtn.disabled = false;
+
+    const lockChatAndShowSummary = () => {
+      input.disabled = true;
+      submitBtn.disabled = true;
+      chipBtns.forEach(b => { b.disabled = true; });
+      document.getElementById('chat-status').textContent = 'offline';
+
+      const onMax = aiCfg.on_max_turns_reached || {};
+      if (onMax.system_notice) addMsg('system', onMax.system_notice);
+      if (onMax.show_episode_summary) {
+        const cluesCount = Object.entries(state.flags)
+          .filter(([k, v]) => v === true && (k.startsWith('achou_') || k.startsWith('inspecionou_')))
+          .length;
+        const rows = [
+          `Desfecho: ${ending.title || ending.id} (${ending.tier || '-'})`,
+          `Pistas encontradas: ${cluesCount}`,
+          `Metricas finais — Confianca: ${state.metrics.confianca ?? 0} | Tensao: ${state.metrics.tensao ?? 0}`
+        ];
+        summaryEl.innerHTML = '';
+        rows.forEach(line => {
+          const d = document.createElement('div');
+          d.textContent = line;
+          summaryEl.appendChild(d);
+        });
+        summaryEl.style.display = 'flex';
+      }
+    };
 
     async function sendChat(rawText) {
       const text = rawText.trim();
-      if (!text || isSending || state.chatTurns >= maxTurns) return;
+      if (!text || isSending || state.chatTurnsUsed >= maxTurns) return;
 
       clearTimeout(openingTimer);
       showOpening();
 
       isSending = true;
-      if (submitBtn) submitBtn.disabled = true;
+      submitBtn.disabled = true;
+      chipBtns.forEach(b => { b.disabled = true; });
 
       const historySnapshot = state.chatHistory.slice(-6);
       addMsg('user', text);
       state.chatHistory.push({ role: 'user', text });
-      state.chatTurns++;
+      state.chatTurnsUsed++;
       input.value = '';
       playTone(520, 0.06, 'sine', 0.04);
       updateBadges();
@@ -396,32 +731,35 @@ export function createRenderer(story, state) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: text,
-            character_prompt: char.base_prompt,
-            scene_prompt: node.scene_prompt,
+            ending_id: ending.id,
+            base_system_prompt: aiCfg.base_system_prompt || '',
+            style_rules: aiCfg.style_rules || [],
+            ai_behavior_directive: ending.ai_behavior_directive || '',
             history: historySnapshot,
-            vars: state.vars,
+            metrics: state.metrics,
             flags: state.flags,
-            turn: state.chatTurns,
-            max_turns: maxTurns,
-            allowed_var_deltas: node.ai_state_rules?.allowed_var_deltas || {}
+            current_turn: state.chatTurnsUsed,
+            max_turns: maxTurns
           })
         });
         const data = await res.json();
-        if (res.ok && data.var_deltas) state.applyEffects({ add_vars: data.var_deltas });
         const reply = data.reply || '...';
         addMsg('bot', reply);
         state.chatHistory.push({ role: 'assistant', text: reply });
         playTone(380, 0.08, 'sine', 0.05);
         updateBadges();
       } catch (_) {
-        addMsg('bot', 'Sinal perdido no subsolo... tente novamente.');
+        addMsg('bot', 'Sinal perdido... tente novamente.');
       } finally {
         isSending = false;
-        if (submitBtn) submitBtn.disabled = false;
+        if (state.chatTurnsUsed < maxTurns) {
+          submitBtn.disabled = false;
+          chipBtns.forEach(b => { b.disabled = false; });
+        }
       }
 
-      if (state.chatTurns >= maxTurns) {
-        addMsg('system', 'Fim do Episodio 1. Toque em "Jogar de novo" para descobrir os outros desfechos.');
+      if (state.chatTurnsUsed >= maxTurns) {
+        lockChatAndShowSummary();
       }
     }
 
@@ -432,9 +770,9 @@ export function createRenderer(story, state) {
 
     document.getElementById('btn-replay').onclick = () => {
       state.resetRun();
-      goToNode(story.entry_node);
+      goToScene(state.currentSceneId);
     };
   }
 
-  return { start: () => goToNode(story.entry_node) };
+  return { start: () => goToScene(state.currentSceneId) };
 }

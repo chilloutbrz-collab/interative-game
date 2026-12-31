@@ -6,7 +6,8 @@ if ('serviceWorker' in navigator) {
 }
 
 async function boot() {
-  const res = await fetch('/stories/ep1-ala-b.json');
+  const res = await fetch('/stories/ep01.json');
+  if (!res.ok) throw new Error(`HTTP ${res.status} ao carregar episodio`);
   const story = await res.json();
   const state = new StoryState(story);
   const renderer = createRenderer(story, state);

@@ -1,0 +1,371 @@
+{
+  "schema_version": "1.0.0",
+  "episode": {
+    "id": "ep01",
+    "number": 1,
+    "slug": "quarto-andar-apagao",
+    "title": "Quarto Andar — Apagão",
+    "location": "Hotel Palace Imperial (Saguão e 4º andar)",
+    "start_time": "02:09",
+    "end_time": "02:13",
+    "tone": "Suspense realista, documental, urbano e claustrofóbico",
+    "aspect_ratio": "9:16",
+    "estimated_duration_minutes": 6
+  },
+  "character": {
+    "id": "marcos",
+    "name": "Marcos",
+    "age": 27,
+    "role": "Recepcionista do turno da noite",
+    "sender_label": "Marcos (Recepção — Hotel Palace)",
+    "avatar_key": "intro_saguao"
+  },
+  "initial_state": {
+    "metrics": {
+      "confianca": 0,
+      "tensao": 1
+    },
+    "flags": {
+      "viu_radio_desligado": false,
+      "recusou_ligacao": false,
+      "achou_codigo_4092": false,
+      "achou_bilhete_secreto": false,
+      "inspecionou_quarto_408": false
+    },
+    "decision_id": null,
+    "ending_id": null,
+    "chat_turns_used": 0
+  },
+  "assets": {
+    "base_path": "/assets/ep1",
+    "images": {
+      "intro_saguao": "/assets/ep1/images/ep01_00_intro_saguao.webp",
+      "corredor_lanterna": "/assets/ep1/images/ep01_02_corredor_lanterna.webp",
+      "climax_balcao": "/assets/ep1/images/ep01_03_climax_balcao.webp",
+      "final_garagem": "/assets/ep1/images/ep01_04a_final_garagem.webp",
+      "final_alarme": "/assets/ep1/images/ep01_04b_final_alarme.webp",
+      "final_trava": "/assets/ep1/images/ep01_04c_final_trava.webp"
+    },
+    "audio": {
+      "intro_sfx": "/assets/ep1/audio/ep1_intro_sfx.mp3",
+      "call_marcos": "/assets/ep1/audio/ep1_call_marcos.mp3",
+      "call_reject": "/assets/ep1/audio/ep1_call_reject.mp3",
+      "timeout_voz": "/assets/ep1/audio/ep1_timeout_voz.mp3"
+    }
+  },
+  "scenes": [
+    {
+      "id": "intro_saguao",
+      "step": 0,
+      "type": "narrative_cutscene",
+      "clock_display": "02:09",
+      "location_label": "Saguão — Hotel Palace Imperial",
+      "image_key": "intro_saguao",
+      "audio_key": "intro_sfx",
+      "beats": [
+        {
+          "id": "beat_1",
+          "text": "02h09. Saguão vazio do Hotel Palace Imperial. Marcos fecha o relatório do plantão sob a luminária de latão.",
+          "sfx_cue": null
+        },
+        {
+          "id": "beat_2",
+          "text": "Um estalo seco seguido de um estrondo abafado e metal arrastando ecoa pelo teto, vindo do 4º andar interditado para reforma.",
+          "sfx_cue": "impacto_teto"
+        },
+        {
+          "id": "beat_3",
+          "text": "Marcos para de escrever. Olha primeiro para o relógio de parede e só depois para o teto. Pega a lanterna pesada, gira o volume do rádio comunicador até o mínimo e o deixa sobre o balcão antes de subir pela escada de serviço.",
+          "sfx_cue": null,
+          "set_flag": "viu_radio_desligado"
+        },
+        {
+          "id": "beat_4",
+          "text": "4º andar. Escuridão completa. No silêncio do concreto, ecoa o estalo metálico da trava magnética da porta corta-fogo se fechando.",
+          "sfx_cue": "trava_fechando",
+          "transition": "fade_to_black"
+        }
+      ],
+      "next_scene_id": "push_alerta"
+    },
+    {
+      "id": "push_alerta",
+      "step": 1,
+      "type": "push_notification",
+      "clock_display": "02:13",
+      "sender": "Marcos (Recepção — Hotel Palace)",
+      "message": "A energia do 4º andar caiu e trancaram a porta por fora comigo aqui. Atende AGORA, sem barulho.",
+      "vibration_pattern_ms": [200, 100, 200, 100, 400],
+      "cta_label": "Abrir chamada",
+      "next_scene_id": "ligacao_marcos"
+    },
+    {
+      "id": "ligacao_marcos",
+      "step": 2,
+      "type": "live_call",
+      "clock_display": "02:13",
+      "caller_name": "Marcos (Recepção)",
+      "caller_subtitle": "Chamada de voz • Hotel Palace",
+      "avatar_key": "intro_saguao",
+      "audio_key": "call_marcos",
+      "duration_sec": 21,
+      "lines": [
+        {
+          "order": 1,
+          "start_sec": 0.0,
+          "end_sec": 5.5,
+          "text": "Oi, finalmente... Não fala alto. Eu subi pra ver um barulho de batida, mas a luz do quarto andar caiu do nada e tem alguém aqui no corredor."
+        },
+        {
+          "order": 2,
+          "start_sec": 5.5,
+          "end_sec": 11.5,
+          "text": "A porta corta-fogo travou por fora e eu larguei o rádio lá embaixo na pressa. Tô atrás do balcão de serviço — se eu acender a lanterna ou subir o brilho da tela, a luz me entrega."
+        },
+        {
+          "order": 3,
+          "start_sec": 11.5,
+          "end_sec": 17.5,
+          "text": "Te mandei uma foto no escuro do painel elétrico que tirei de raspão. Passa o realce de luz aí e pega o código da trava manual pra mim."
+        },
+        {
+          "order": 4,
+          "start_sec": 17.5,
+          "end_sec": 21.0,
+          "stage_direction": "Som metálico seco de maçaneta sendo testada ao longe.",
+          "text": "Vai rápido... ele tá testando as portas."
+        }
+      ],
+      "on_reject": {
+        "allow_skip": false,
+        "retry_delay_ms": 2000,
+        "audio_key": "call_reject",
+        "text": "NÃO DESLIGA! Eu tô ouvindo passos aqui fora, só você consegue enxergar essa foto!",
+        "set_flag": "recusou_ligacao"
+      },
+      "cta_after_call": "Abrir foto recebida",
+      "next_scene_id": "cena_lanterna"
+    },
+    {
+      "id": "cena_lanterna",
+      "step": 3,
+      "type": "flashlight_investigation",
+      "clock_display": "02:13",
+      "instruction": "Arraste o dedo (ou movimente o celular) para iluminar a foto e toque nas pistas para ampliar.",
+      "image_key": "corredor_lanterna",
+      "flashlight_config": {
+        "beam_radius_pct": 19,
+        "darkness_opacity": 0.94,
+        "dwell_ms_to_highlight": 700,
+        "allow_gyro": true
+      },
+      "hotspots": [
+        {
+          "id": "pista_codigo",
+          "required": true,
+          "secret": false,
+          "x_pct": 32,
+          "y_pct": 34,
+          "radius_pct": 12,
+          "label": "Quadro elétrico aberto",
+          "overlay_title": "Fita crepe na tampa do painel",
+          "overlay_text": "DESTRAVA CORTA-FOGO: #4092",
+          "note": "Anotação feita à caneta esferográfica azul sobre o diagrama.",
+          "set_flag": "achou_codigo_4092"
+        },
+        {
+          "id": "pista_secreta",
+          "required": false,
+          "secret": true,
+          "x_pct": 74,
+          "y_pct": 86,
+          "radius_pct": 13,
+          "label": "Objeto atrás da roda do carrinho",
+          "overlay_title": "Alicate de corte e bilhete do hotel",
+          "overlay_text": "Marcos — derruba o 4º às 02h10. O cara do 408 não pode sair pela escada. Te encontro na doca.",
+          "note": "Um alicate com cabo amarelo caído ao lado de uma folha dobrada do bloco do hotel.",
+          "set_flag": "achou_bilhete_secreto"
+        },
+        {
+          "id": "detalhe_408",
+          "required": false,
+          "secret": false,
+          "x_pct": 71,
+          "y_pct": 42,
+          "radius_pct": 10,
+          "label": "Porta do quarto 408",
+          "overlay_title": "Quarto 408 entreaberto",
+          "overlay_text": "Marcas recentes de arranhão ao redor da fechadura metálica.",
+          "note": "O corredor está interditado para reforma, mas a porta não está trancada.",
+          "set_flag": "inspecionou_quarto_408"
+        }
+      ],
+      "advance_condition": {
+        "required_flags": ["achou_codigo_4092"],
+        "cta_label": "Voltar para a ligação com o código"
+      },
+      "next_scene_id": "decisao_pressao"
+    },
+    {
+      "id": "decisao_pressao",
+      "step": 4,
+      "type": "timed_decision",
+      "clock_display": "02:13",
+      "image_key": "climax_balcao",
+      "timer_seconds": 10,
+      "stage_direction": "Voz sussurrada e trêmula; passos lentos param bem em frente ao balcão.",
+      "prompt_speech": "Ele parou na frente do balcão! Me manda o código agora ou dispara o alarme do andar — decide, pelo amor de Deus!",
+      "options": [
+        {
+          "id": "opt_a_confiar",
+          "code": "A",
+          "label": "Enviar #4092 e destravar a porta",
+          "sublabel": "Confiar e colaborar com Marcos",
+          "effects": {
+            "confianca": 2,
+            "tensao": 1
+          },
+          "ending_id": "saida_limpa"
+        },
+        {
+          "id": "opt_b_sabotar",
+          "code": "B",
+          "label": "Enviar #4029 e disparar o alarme geral",
+          "sublabel": "Desconfiar e expor o 4º andar",
+          "effects": {
+            "confianca": -2,
+            "tensao": 3
+          },
+          "ending_id": "fogo_cruzado"
+        }
+      ],
+      "timeout_option": {
+        "id": "opt_c_silencio",
+        "code": "C",
+        "label": "Silêncio (tempo esgotado)",
+        "audio_key": "timeout_voz",
+        "stage_direction": "Nenhum comando enviado. Três segundos depois, ouve-se o clique seco da trava abrindo por dentro, passos firmes e uma voz masculina baixa e fria.",
+        "transcript": "Você atrasou três minutos, Marcos.",
+        "effects": {
+          "confianca": -1,
+          "tensao": 2
+        },
+        "ending_id": "tres_minutos_atrasado"
+      }
+    }
+  ],
+  "endings": {
+    "saida_limpa": {
+      "id": "saida_limpa",
+      "tier": "comum",
+      "title": "Saída Limpa",
+      "triggered_by": "opt_a_confiar",
+      "image_key": "final_garagem",
+      "system_notice": "A trava magnética da porta corta-fogo foi liberada remotamente e Marcos deixou o 4º andar em direção à garagem.",
+      "first_message": "Cara, você salvou a minha pele. Já tô aqui na guarita de baixo, respirando... Faz um favor gigante? Apaga aquela foto que eu te mandei. Se a gerência descobre que eu subi no andar interditado sem o rádio e sem avisar, eu perco o emprego hoje mesmo.",
+      "quick_replies": [
+        {
+          "id": "qr_a1",
+          "text": "Você tá inteiro? Quem era que tava no corredor?",
+          "requires_flag": null
+        },
+        {
+          "id": "qr_a2",
+          "text": "Antes de eu apagar: por que tinha um alicate e um bilhete perto do quadro?",
+          "requires_flag": "achou_bilhete_secreto",
+          "fallback_text": "Por que você tá tão preocupado com a foto? O que tinha no 408?"
+        },
+        {
+          "id": "qr_a3",
+          "text": "Beleza, já apaguei. Chama a polícia agora.",
+          "requires_flag": null
+        }
+      ],
+      "ai_behavior_directive": "Interprete Marcos falsamente aliviado e excessivamente grato, tentando encerrar o assunto e convencer o jogador a apagar a foto e não chamar a polícia. Se o jogador mencionar o alicate, o bilhete das 02h10 ou o rádio deixado no balcão, negue com nervosismo crescente, invente desculpas sobre a reforma e tente desviar o foco para o suposto invasor."
+    },
+    "fogo_cruzado": {
+      "id": "fogo_cruzado",
+      "tier": "incomum",
+      "title": "Fogo Cruzado",
+      "triggered_by": "opt_b_sabotar",
+      "image_key": "final_alarme",
+      "system_notice": "O alarme de emergência disparou no 4º andar, acionando as luzes estroboscópicas reserva e bloqueando o acesso às docas de serviço.",
+      "first_message": "Que porra você fez?! A sirene acordou o hotel inteiro e o segurança já tá subindo pela escada! Eu tô preso aqui no patamar — cancela esse alerta pelo sistema agora antes que isso sobre pra nós dois!",
+      "quick_replies": [
+        {
+          "id": "qr_b1",
+          "text": "Fica onde você tá e espera o segurança. Quem tava no 408?",
+          "requires_flag": null
+        },
+        {
+          "id": "qr_b2",
+          "text": "Eu vi o bilhete no chão, Marcos. Foi você que cortou a luz às 02h10.",
+          "requires_flag": "achou_bilhete_secreto",
+          "fallback_text": "Você largou o rádio no balcão de propósito. O que tava fazendo lá em cima?"
+        },
+        {
+          "id": "qr_b3",
+          "text": "Desculpa, entrei em pânico! O que aconteceu com o invasor?",
+          "requires_flag": null
+        }
+      ],
+      "ai_behavior_directive": "Interprete Marcos encurralado, agressivo e manipulador, alternando entre raiva pela traição e tentativas urgentes de convencer o jogador a cancelar o alerta ou confirmar sua versão ao segurança. Se confrontado com provas concretas da foto, deixe escapar que foi pago apenas para derrubar o disjuntor, mas recuse-se a admitir o que aconteceu dentro do quarto 408."
+    },
+    "tres_minutos_atrasado": {
+      "id": "tres_minutos_atrasado",
+      "tier": "secreto",
+      "title": "Três Minutos Atrasado",
+      "triggered_by": "opt_c_silencio",
+      "image_key": "final_trava",
+      "system_notice": "O painel registrou o desbloqueio manual do código #4092 digitado pelo lado de dentro do 4º andar quatro segundos após o encerramento da chamada.",
+      "first_message": "Você não respondeu... mas também não desligou. Quanto daquela última parte você conseguiu ouvir antes da ligação cair?",
+      "quick_replies": [
+        {
+          "id": "qr_c1",
+          "text": "O suficiente pra saber que não tinha invasor nenhum.",
+          "requires_flag": null
+        },
+        {
+          "id": "qr_c2",
+          "text": "Eu ouvi a voz falando dos três minutos. E li o bilhete das 02h10.",
+          "requires_flag": "achou_bilhete_secreto",
+          "fallback_text": "Eu ouvi a voz falando que você atrasou três minutos. Quem era?"
+        },
+        {
+          "id": "qr_c3",
+          "text": "Não ouvi nada, o sinal picotou. Você conseguiu sair?",
+          "requires_flag": null
+        }
+      ],
+      "ai_behavior_directive": "Abandone completamente a máscara de recepcionista assustado e interprete Marcos frio, calculista e desconfiado, sondando o quanto o jogador sabe e se pretende denunciá-lo. Só revele fragmentos reais do esquema no quarto 408 se o jogador mantiver firmeza, citar detalhes exatos da cena (o horário 02h10, o alicate ou a doca) ou fingir disposição para ajudá-lo a sair do problema."
+    }
+  },
+  "ai_chat": {
+    "max_turns": 5,
+    "language": "pt-BR",
+    "style_rules": [
+      "Responda sempre como mensagens curtas de WhatsApp em português do Brasil (1 a 3 frases curtas por turno).",
+      "Nunca quebre o personagem nem mencione ser uma IA, jogo ou roteiro.",
+      "Nunca cite o bilhete das 02h10 nem o alicate primeiro, a menos que o jogador mencione esses detalhes.",
+      "Mantenha coerência absoluta com a linha do tempo: 02h09 no saguão, 02h10 combinado para derrubar o disjuntor, 02h13 ligação."
+    ],
+    "base_system_prompt": "Você é Marcos, 27 anos, recepcionista noturno do Hotel Palace Imperial. Verdade oculta que você esconde do jogador: você recebeu dinheiro de um homem desconhecido para desligar a energia do 4º andar exatamente às 02h10 e deixar o rádio comunicador no mudo na recepção, impedindo que o hóspede clandestino do quarto 408 escapasse pela escada. Você realmente usou o alicate amarelo para cortar a alimentação secundária, mas a porta corta-fogo travou antes da hora e você improvisou a ligação pedindo ajuda. Nunca confesse tudo de uma vez; proteja sua versão e reaja ao nível de Confiança, Tensão e às provas que o jogador trouxer.",
+    "runtime_context_fields": [
+      "ending_id",
+      "ai_behavior_directive",
+      "metrics.confianca",
+      "metrics.tensao",
+      "flags",
+      "current_turn"
+    ],
+    "on_max_turns_reached": {
+      "system_notice": "Marcos ficou offline. Fim do Episódio 1.",
+      "show_episode_summary": true,
+      "summary_unlocks": [
+        "ending_tier",
+        "clues_found_count",
+        "final_metrics"
+      ]
+    }
+  }
+}

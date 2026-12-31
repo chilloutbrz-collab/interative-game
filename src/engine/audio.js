@@ -102,16 +102,38 @@ export function stopHeartbeat() {
   heartbeatInterval = null;
 }
 
-export function playCallAudio(url) {
+export function vibrate(pattern) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch (_) {}
+}
+
+export function playCallAudio(url, callbacks = {}) {
   stopCallAudio();
-  if (!url) return;
-  activeAudioEl = new Audio(url);
-  activeAudioEl.play().catch(() => {});
+  if (!url) {
+    if (typeof callbacks.onError === 'function') callbacks.onError();
+    return null;
+  }
+  const el = new Audio(url);
+  activeAudioEl = el;
+  if (typeof callbacks.onTimeUpdate === 'function') {
+    el.addEventListener('timeupdate', () => callbacks.onTimeUpdate(el.currentTime));
+  }
+  if (typeof callbacks.onEnded === 'function') {
+    el.addEventListener('ended', () => callbacks.onEnded());
+  }
+  if (typeof callbacks.onError === 'function') {
+    el.addEventListener('error', () => callbacks.onError());
+  }
+  el.play().catch(() => {
+    if (typeof callbacks.onError === 'function') callbacks.onError();
+  });
+  return el;
 }
 
 export function stopCallAudio() {
   if (activeAudioEl) {
-    activeAudioEl.pause();
+    try { activeAudioEl.pause(); } catch (_) {}
     activeAudioEl = null;
   }
 }

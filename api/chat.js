@@ -1,9 +1,10 @@
 const HARD_MAX_TURNS = 5;
 const HARD_MAX_MESSAGE_LEN = 300;
-const HARD_MAX_PROMPT_LEN = 600;
+const HARD_MAX_PROMPT_LEN = 1200;
 const HARD_MAX_DELTA = 25;
-const HARD_MAX_VARS = 6;
+const HARD_MAX_VARS = 8;
 const HARD_MAX_HISTORY = 6;
+const HARD_MAX_STYLE_RULES = 8;
 
 function parseBody(body) {
   if (!body) return {};
@@ -39,11 +40,17 @@ export default async function handler(req, res) {
 
   const {
     message = '',
+    ending_id = null,
+    base_system_prompt = '',
+    style_rules = [],
+    ai_behavior_directive = '',
     character_prompt = '',
     scene_prompt = '',
     history = [],
+    metrics = null,
     vars = {},
     flags = {},
+    current_turn = null,
     turn = 1,
     max_turns = HARD_MAX_TURNS,
     allowed_var_deltas = {}
@@ -53,13 +60,14 @@ export default async function handler(req, res) {
     ? Math.floor(Number(max_turns))
     : HARD_MAX_TURNS;
   const effectiveMaxTurns = Math.max(1, Math.min(HARD_MAX_TURNS, requestedMaxTurns));
-  const currentTurn = Number.isFinite(Number(turn)) ? Math.floor(Number(turn)) : 0;
+  const rawTurn = current_turn !== null ? current_turn : turn;
+  const activeTurn = Number.isFinite(Number(rawTurn)) ? Math.floor(Number(rawTurn)) : 0;
 
-  if (currentTurn < 1) {
+  if (activeTurn < 1) {
     return res.status(400).json({ error: 'Turno invalido.' });
   }
 
-  if (currentTurn > effectiveMaxTurns) {
+  if (activeTurn > effectiveMaxTurns) {
     return res.status(400).json({ error: 'Limite de turnos atingido.' });
   }
 
@@ -91,26 +99,30 @@ export default async function handler(req, res) {
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.LLM_MODEL || 'gemini-2.5-flash-lite';
 
+  const safeMetrics = sanitizeFlatObject(metrics || vars);
+  const safeFlags = sanitizeFlatObject(flags);
+
   // Modo simulacao automatico quando GEMINI_API_KEY nao esta configurada
   if (!apiKey) {
-    const lower = cleanMsg.toLowerCase();
-    const deltaTrust = lower.includes('ajuda') || lower.includes('seguranca') ? -10 : 5;
     return res.status(200).json({
       mode: 'mock',
-      reply: `[Modo Simulacao • Turno ${currentTurn}/${effectiveMaxTurns}] Entendi ("${cleanMsg}"). Configure GEMINI_API_KEY na Vercel para ativar respostas reais da IA.`,
-      var_deltas: clampDeltas({ trust_helena: deltaTrust })
+      reply: `[Modo Simulacao • ${ending_id || 'final'} • Turno ${activeTurn}/${effectiveMaxTurns}] Recebi: "${cleanMsg}". Configure GEMINI_API_KEY na Vercel para respostas reais.`,
+      var_deltas: clampDeltas({})
     });
   }
 
   try {
-    const safeVars = sanitizeFlatObject(vars);
-    const safeFlags = sanitizeFlatObject(flags);
+    const safeRules = Array.isArray(style_rules)
+      ? style_rules.slice(0, HARD_MAX_STYLE_RULES).map(r => `- ${String(r).slice(0, 220)}`).join('\n')
+      : '';
+
     const systemInstruction = [
-      String(character_prompt).slice(0, HARD_MAX_PROMPT_LEN),
-      String(scene_prompt).slice(0, HARD_MAX_PROMPT_LEN),
-      `Estado atual: vars=${JSON.stringify(safeVars)}, flags=${JSON.stringify(safeFlags)}.`,
-      'Responda SEMPRE em JSON valido com o formato: {"reply": "texto curto em pt-BR", "var_deltas": {"trust_helena": 0}}.'
-    ].join('\n');
+      String(base_system_prompt || character_prompt).slice(0, HARD_MAX_PROMPT_LEN),
+      safeRules ? `Regras de estilo:\n${safeRules}` : '',
+      String(ai_behavior_directive || scene_prompt).slice(0, HARD_MAX_PROMPT_LEN),
+      `Estado atual: ending_id=${JSON.stringify(ending_id)}, confianca=${safeMetrics.confianca ?? safeMetrics.trust_helena ?? 0}, tensao=${safeMetrics.tensao ?? safeMetrics.tension ?? 0}, flags=${JSON.stringify(safeFlags)}, current_turn=${activeTurn}/${effectiveMaxTurns}.`,
+      'Responda SEMPRE em JSON valido com o formato: {"reply": "texto curto em pt-BR", "var_deltas": {}}.'
+    ].filter(Boolean).join('\n\n');
 
     const safeHistory = Array.isArray(history)
       ? history
@@ -146,7 +158,7 @@ export default async function handler(req, res) {
         contents,
         generationConfig: {
           temperature: 0.7,
-          maxOutputTokens: 180,
+          maxOutputTokens: 200,
           responseMimeType: 'application/json'
         }
       })
@@ -154,7 +166,7 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       return res.status(502).json({
-        reply: 'Sinal instavel no subsolo... tente novamente.',
+        reply: 'Sinal instavel... tente novamente.',
         var_deltas: {}
       });
     }
@@ -170,12 +182,12 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       mode: 'live',
-      reply: String(parsed.reply || '...').slice(0, 400),
+      reply: String(parsed.reply || '...').slice(0, 450),
       var_deltas: clampDeltas(parsed.var_deltas || {})
     });
   } catch (err) {
     return res.status(500).json({
-      reply: 'Sinal instavel no subsolo... tente novamente.',
+      reply: 'Sinal instavel... tente novamente.',
       var_deltas: {}
     });
   }
