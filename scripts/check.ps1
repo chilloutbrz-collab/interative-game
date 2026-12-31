@@ -140,13 +140,19 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
     "src/engine/sensors.js",
     "src/engine/state.js",
     "src/screens/renderer.js",
-    "public/sw.js"
+    "public/sw.js",
+    "scripts/regression-tests.mjs"
   )
   foreach ($jf in $jsFiles) {
     node --check $jf
     if ($LASTEXITCODE -ne 0) {
       Write-Error "Erro de sintaxe JS em: $jf"
     }
+  }
+
+  node scripts/regression-tests.mjs
+  if ($LASTEXITCODE -ne 0) {
+    Write-Error "Falha nos testes anti-regressao."
   }
 }
 
